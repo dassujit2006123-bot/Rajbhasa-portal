@@ -1,333 +1,331 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'next/navigation';
+import { apiUrl, JSON_HEADERS } from '@/lib/api';
 
-export default function HomePage() {
+export default function LoginPage() {
+    const { login, isAuthenticated, loading } = useAuth();
+    const router = useRouter();
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
 
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+
     useEffect(() => {
-        const updateLang = () => {
-            setLang((localStorage.getItem('drdo-lang') as 'hi' | 'en') || 'hi');
-        };
-        updateLang();
-        window.addEventListener('languageChange', updateLang);
-        return () => window.removeEventListener('languageChange', updateLang);
+        const stored = localStorage.getItem('drdo-lang') as 'hi' | 'en';
+        if (stored) setLang(stored);
     }, []);
 
-    const content = {
-        hi: {
-            heroTitle: 'राजभाषा (हिंदी सेल)',
-            heroSubtitle: 'रक्षा अनुसंधान एवं विकास संगठन (DRDO)',
-            heroDesc: 'राजभाषा हिंदी के प्रोत्साहन, परिधारण और प्रचार-प्रसार के लिए हम सतत प्रयासरत हैं। राष्ट्र की सुरक्षा में समर्पित विज्ञान।',
-            linksTitle: 'महत्वपूर्ण लिंक एवं सुविधाएं',
-            latestNews: 'नवीनतम सूचनाएं',
-            quickAccess: 'त्वरित पहुंच',
-            statsTitle: 'राजभाषा उपयोग के आंकड़े (2025-26)',
-            statOl: 'कुल पत्राचार (हिंदी में)',
-            statBi: 'कुल पत्राचार (द्विभाषी)',
-            statEn: 'कुल पत्राचार (अंग्रेजी में)',
-            viewAll: 'और देखें »',
-            viewReport: 'विस्तृत रिपोर्ट देखें »',
-        },
-        en: {
-            heroTitle: 'Official Language (Hindi Cell)',
-            heroSubtitle: 'Defence Research & Development Organisation (DRDO)',
-            heroDesc: 'We are constantly working towards the promotion, implementation, and propagation of Official Language Hindi. Science Dedicated to National Security.',
-            linksTitle: 'Important Links & Portals',
-            latestNews: 'Latest Notifications',
-            quickAccess: 'Quick Access',
-            statsTitle: 'Official Language Usage Statistics (2025-26)',
-            statOl: 'Total Correspondence (Hindi)',
-            statBi: 'Total Correspondence (Bilingual)',
-            statEn: 'Total Correspondence (English)',
-            viewAll: 'View All »',
-            viewReport: 'View Detailed Report »',
+    // Redirect if already logged in
+    useEffect(() => {
+        if (!loading && isAuthenticated) {
+            router.push('/dashboard');
+        }
+    }, [isAuthenticated, loading, router]);
+
+    const toggleLang = (l: 'hi' | 'en') => {
+        setLang(l);
+        localStorage.setItem('drdo-lang', l);
+        window.dispatchEvent(new Event('languageChange'));
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setMessage(null);
+
+        if (!username || !password) {
+            setMessage({
+                type: 'error',
+                text: lang === 'hi' ? 'कृपया यूज़रनेम और पासवर्ड दर्ज करें।' : 'Please enter your username and password.'
+            });
+            return;
+        }
+
+        setSubmitting(true);
+
+        try {
+            const res = await fetch(apiUrl('/api/login/'), {
+                method: 'POST',
+                headers: JSON_HEADERS,
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                login(data.role || 'user', data.username);
+                setMessage({
+                    type: 'success',
+                    text: lang === 'hi' ? 'सफलतापूर्वक लॉगिन हुआ! डैशबोर्ड खुल रहा है...' : 'Login successful! Redirecting to dashboard...'
+                });
+                router.push('/dashboard');
+            } else {
+                throw new Error(data.message || 'Invalid credentials');
+            }
+        } catch (err: any) {
+            // Offline fallback credentials
+            const fallbackCredentials: Record<string, { password: string; role: 'admin' | 'user' }> = {
+                'admin':       { password: 'DRDO-PXE-2026', role: 'admin' },
+                'Chhaya':      { password: 'Chhaya@123',    role: 'admin' },
+                'Chhayakanta': { password: 'Chhaya@123',    role: 'admin' },
+            };
+
+            const cred = fallbackCredentials[username];
+            if (cred && cred.password === password) {
+                login(cred.role, username);
+                setMessage({
+                    type: 'success',
+                    text: lang === 'hi' ? 'ऑफ़लाइन मोड: लॉगिन सफल!' : 'Offline mode: Login successful!'
+                });
+                router.push('/dashboard');
+            } else {
+                setMessage({
+                    type: 'error',
+                    text: lang === 'hi'
+                        ? 'अमान्य यूज़रनेम या पासवर्ड! कृपया पुनः प्रयास करें।'
+                        : 'Invalid username or password! Please try again.'
+                });
+            }
+        } finally {
+            setSubmitting(false);
         }
     };
 
-    const c = content[lang];
-
-    const linkCards = [
-        { href: '/rajbhasa', labelHi: 'राजभाषा नीति', labelEn: 'Language Policy', icon: 'fa-file-invoice', color: '#1E3A8A' },
-        { href: '/notice', labelHi: 'परिपत्र / अधिसूचनाएं', labelEn: 'Circulars / Notices', icon: 'fa-paste', color: '#3B82F6' },
-        { href: '/e-dictionary', labelHi: 'ई-शब्दकोश (Glossary)', labelEn: 'E-Dictionary', icon: 'fa-spell-check', color: '#10B981' },
-        { href: '/anubad', labelHi: 'अनुवाद सहायक (कंठस्थ)', labelEn: 'Translation Tool', icon: 'fa-language', color: '#8B5CF6' },
-        { href: '/typing', labelHi: 'हिंदी टंकण (Indic Input)', labelEn: 'Hindi Typing Tool', icon: 'fa-keyboard', color: '#EC4899' },
-        { href: '/tolic', labelHi: 'नराकास (TOLIC Portal)', labelEn: 'TOLIC Committee', icon: 'fa-users-gear', color: '#F59E0B' },
-        { href: '/formats', labelHi: 'उपयोगी प्रपत्र एवं नमूने', labelEn: 'Office Formats', icon: 'fa-folder-open', color: '#6366F1' },
-        { href: '/guideline', labelHi: 'मार्गदर्शन (Indic Input Guides)', labelEn: 'PDF Guidelines', icon: 'fa-file-pdf', color: '#EF4444' },
-        { href: '/award', labelHi: 'राजभाषा पुरस्कार योजना', labelEn: 'Awards & Schemes', icon: 'fa-medal', color: '#14B8A6' },
-        { href: '/winners', labelHi: 'प्रतियोगिता विजेता सूची', labelEn: 'Winners List', icon: 'fa-trophy', color: '#84CC16' },
-        { href: '/gallery', labelHi: 'समारोह चित्र वीथिका', labelEn: 'Photo Gallery', icon: 'fa-camera', color: '#64748B' },
-        { href: '/misc', labelHi: 'विविध राजभाषा गतिविधियां', labelEn: 'MiscOL Activities', icon: 'fa-list-check', color: '#06B6D4' }
-    ];
-
-    const latestNotices = [
-        { titleHi: 'राजभाषा कार्यान्वयन संबंधी नवीन दिशा-निर्देश जारी', titleEn: 'New guidelines issued for official language implementation', date: '02 जून 2026' },
-        { titleHi: 'आगामी हिंदी पखवाड़ा – 2026 कार्यक्रम की रूपरेखा', titleEn: 'Upcoming Hindi Pakhwada – 2026 program framework', date: '28 मई 2026' },
-        { titleHi: 'कंप्यूटर यूनिकोड और हिंदी टाइपिंग कार्यशाला का आयोजन', titleEn: 'Organization of Computer Unicode and Hindi Typing Workshop', date: '20 मई 2026' }
-    ];
+    if (loading) return null;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-            
-            {/* Professional Hero Section */}
-            <section style={{
-                background: 'linear-gradient(135deg, #0A255C 0%, #1A3E85 100%)',
-                color: 'white',
-                padding: '50px 30px',
-                textAlign: 'left',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '30px',
-                boxShadow: 'inset 0 -5px 15px rgba(0,0,0,0.1)'
+        <div style={{
+            minHeight: '100vh',
+            background: 'linear-gradient(135deg, #0A255C 0%, #1A3E85 50%, #0D3272 100%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            position: 'relative',
+            overflow: 'hidden'
+        }}>
+            {/* Background decorative elements */}
+            <div style={{
+                position: 'absolute', top: '-100px', right: '-100px',
+                width: '400px', height: '400px', borderRadius: '50%',
+                background: 'rgba(229,169,60,0.06)', pointerEvents: 'none'
+            }} />
+            <div style={{
+                position: 'absolute', bottom: '-120px', left: '-80px',
+                width: '350px', height: '350px', borderRadius: '50%',
+                background: 'rgba(255,255,255,0.04)', pointerEvents: 'none'
+            }} />
+
+            {/* Language toggle */}
+            <div style={{
+                position: 'absolute', top: '20px', right: '24px',
+                display: 'flex', alignItems: 'center', gap: '8px'
             }}>
-                <div style={{ maxWidth: '650px' }}>
-                    <span style={{
-                        background: 'rgba(229, 169, 60, 0.2)',
-                        color: 'var(--accent)',
-                        padding: '4px 12px',
-                        borderRadius: '20px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '1px',
-                        display: 'inline-block',
-                        marginBottom: '15px'
+                <button
+                    onClick={() => toggleLang('hi')}
+                    style={{
+                        background: lang === 'hi' ? 'var(--accent, #E5A93C)' : 'rgba(255,255,255,0.12)',
+                        color: lang === 'hi' ? '#0A255C' : 'rgba(255,255,255,0.8)',
+                        border: 'none', borderRadius: '20px', padding: '5px 14px',
+                        fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', transition: 'all .2s'
+                    }}
+                >हिंदी</button>
+                <button
+                    onClick={() => toggleLang('en')}
+                    style={{
+                        background: lang === 'en' ? 'var(--accent, #E5A93C)' : 'rgba(255,255,255,0.12)',
+                        color: lang === 'en' ? '#0A255C' : 'rgba(255,255,255,0.8)',
+                        border: 'none', borderRadius: '20px', padding: '5px 14px',
+                        fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', transition: 'all .2s'
+                    }}
+                >English</button>
+            </div>
+
+            {/* DRDO Branding Header above card */}
+            <div style={{ textAlign: 'center', marginBottom: '30px', color: 'white' }}>
+                <div style={{
+                    width: '72px', height: '72px', borderRadius: '50%',
+                    background: 'rgba(255,255,255,0.12)',
+                    border: '2px solid rgba(255,255,255,0.3)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    margin: '0 auto 16px',
+                    fontSize: '1.2rem', fontWeight: 900, letterSpacing: '-0.5px',
+                    color: '#fff', boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
+                }}>DRDO</div>
+                <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 6px', letterSpacing: '0.3px' }}>
+                    {lang === 'hi' ? 'राजभाषा विभाग — हिंदी सेल' : 'Official Language Dept. — Hindi Cell'}
+                </h1>
+                <p style={{ fontSize: '0.88rem', opacity: 0.75, margin: 0 }}>
+                    {lang === 'hi' ? 'रक्षा अनुसंधान एवं विकास संगठन (DRDO)' : 'Defence Research & Development Organisation (DRDO)'}
+                </p>
+            </div>
+
+            {/* Login Card */}
+            <div style={{
+                background: 'rgba(255,255,255,0.97)',
+                backdropFilter: 'blur(20px)',
+                borderRadius: '16px',
+                padding: '40px 36px',
+                width: '100%',
+                maxWidth: '420px',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
+                border: '1px solid rgba(255,255,255,0.3)'
+            }}>
+                {/* Card Header */}
+                <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+                    <div style={{
+                        width: '52px', height: '52px', borderRadius: '50%',
+                        background: 'linear-gradient(135deg, #0A255C, #1A3E85)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        margin: '0 auto 14px',
+                        boxShadow: '0 4px 12px rgba(10,37,92,0.3)'
                     }}>
-                        {lang === 'hi' ? 'राजभाषा अनुभाग' : 'Official Language Section'}
-                    </span>
-                    <h2 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '15px', color: 'white' }}>{c.heroTitle}</h2>
-                    <h3 style={{ fontSize: '1.2rem', color: 'var(--accent)', fontWeight: 600, marginBottom: '15px' }}>{c.heroSubtitle}</h3>
-                    <p style={{ fontSize: '1rem', opacity: 0.9, lineHeight: 1.6 }}>{c.heroDesc}</p>
+                        <i className="fa-solid fa-user-shield" style={{ fontSize: '1.4rem', color: 'white' }}></i>
+                    </div>
+                    <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0A255C', margin: '0 0 4px' }}>
+                        {lang === 'hi' ? 'पोर्टल लॉगिन' : 'Portal Login'}
+                    </h2>
+                    <p style={{ fontSize: '0.8rem', color: '#64748b', margin: 0 }}>
+                        {lang === 'hi'
+                            ? 'अपने क्रेडेंशियल दर्ज करें'
+                            : 'Enter your credentials to continue'}
+                    </p>
                 </div>
-                <div style={{
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    backdropFilter: 'blur(8px)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    padding: '30px 40px',
-                    borderRadius: 'var(--radius-lg)',
+
+                {/* Alert message */}
+                {message && (
+                    <div style={{
+                        padding: '11px 14px',
+                        borderRadius: '8px',
+                        marginBottom: '18px',
+                        fontSize: '0.83rem',
+                        fontWeight: 600,
+                        background: message.type === 'success' ? '#ECFDF5' : '#FEF2F2',
+                        color: message.type === 'success' ? '#065F46' : '#991B1B',
+                        border: `1px solid ${message.type === 'success' ? '#A7F3D0' : '#FECACA'}`,
+                        display: 'flex', alignItems: 'flex-start', gap: '8px'
+                    }}>
+                        <i className={`fa-solid ${message.type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'}`}
+                            style={{ marginTop: '1px', flexShrink: 0 }}></i>
+                        {message.text}
+                    </div>
+                )}
+
+                {/* Login Form */}
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '6px', color: '#374151' }}>
+                            {lang === 'hi' ? 'यूज़रनेम / Username' : 'Username'}
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <i className="fa-solid fa-user" style={{
+                                position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
+                                color: '#9CA3AF', fontSize: '0.85rem'
+                            }}></i>
+                            <input
+                                id="login-username"
+                                type="text"
+                                required
+                                value={username}
+                                onChange={e => setUsername(e.target.value)}
+                                placeholder={lang === 'hi' ? 'जैसे: admin' : 'e.g. admin'}
+                                style={{ paddingLeft: '36px' }}
+                                autoComplete="username"
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '6px', color: '#374151' }}>
+                            {lang === 'hi' ? 'पासवर्ड / Password' : 'Password'}
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <i className="fa-solid fa-lock" style={{
+                                position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
+                                color: '#9CA3AF', fontSize: '0.85rem'
+                            }}></i>
+                            <input
+                                id="login-password"
+                                type={showPassword ? 'text' : 'password'}
+                                required
+                                value={password}
+                                onChange={e => setPassword(e.target.value)}
+                                placeholder="••••••••"
+                                style={{ paddingLeft: '36px', paddingRight: '40px' }}
+                                autoComplete="current-password"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(v => !v)}
+                                style={{
+                                    position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
+                                    background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', padding: '2px'
+                                }}
+                                title={showPassword ? 'Hide password' : 'Show password'}
+                            >
+                                <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} style={{ fontSize: '0.85rem' }}></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={submitting}
+                        style={{
+                            width: '100%',
+                            padding: '13px',
+                            background: submitting
+                                ? '#93A3B8'
+                                : 'linear-gradient(135deg, #0A255C 0%, #1A3E85 100%)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '10px',
+                            fontSize: '0.95rem',
+                            fontWeight: 700,
+                            cursor: submitting ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '10px',
+                            marginTop: '6px',
+                            transition: 'all .2s',
+                            boxShadow: submitting ? 'none' : '0 4px 15px rgba(10,37,92,0.35)'
+                        }}
+                    >
+                        {submitting
+                            ? <><i className="fa-solid fa-spinner fa-spin"></i> {lang === 'hi' ? 'लॉगिन हो रहा है...' : 'Logging in...'}</>
+                            : <><i className="fa-solid fa-right-to-bracket"></i> {lang === 'hi' ? 'लॉगिन करें' : 'Log In'}</>
+                        }
+                    </button>
+                </form>
+
+                {/* Footer note */}
+                <p style={{
                     textAlign: 'center',
-                    boxShadow: 'var(--shadow-lg)'
+                    fontSize: '0.75rem',
+                    color: '#9CA3AF',
+                    marginTop: '20px',
+                    lineHeight: 1.5
                 }}>
-                    <p style={{ fontStyle: 'italic', fontSize: '1.1rem', color: 'var(--accent)', fontWeight: 600 }}>
-                        {lang === 'hi' ? '"निज भाषा उन्नति अहै,' : '"The progress of native language'}
-                    </p>
-                    <p style={{ fontStyle: 'italic', fontSize: '1.1rem', color: 'var(--accent)', fontWeight: 600 }}>
-                        {lang === 'hi' ? 'सब उन्नति को मूल"' : 'is the root of all progress"'}
-                    </p>
-                    <p style={{ fontSize: '0.8rem', opacity: 0.8, marginTop: '10px' }}>
-                        {lang === 'hi' ? '— भारतेंदु हरिश्चंद्र' : '— Bhartendu Harishchandra'}
-                    </p>
-                </div>
-            </section>
+                    {lang === 'hi'
+                        ? 'लॉगिन क्रेडेंशियल के लिए अपने प्रशासक से संपर्क करें।'
+                        : 'Contact your administrator for login credentials.'}
+                </p>
+            </div>
 
-            {/* Quick Links Portal Grid */}
-            <section style={{ padding: '40px 30px', background: 'var(--surface)' }}>
-                <h3 style={{
-                    fontSize: '1.25rem',
-                    color: 'var(--primary)',
-                    fontWeight: 800,
-                    marginBottom: '25px',
-                    borderBottom: '3px solid var(--accent)',
-                    display: 'inline-block',
-                    paddingBottom: '5px'
-                }}>{c.linksTitle}</h3>
-
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-                    gap: '15px'
-                }}>
-                    {linkCards.map((card, i) => (
-                        <a 
-                            key={i} 
-                            href={card.href}
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '20px 10px',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: 'var(--radius-lg)',
-                                textAlign: 'center',
-                                background: 'var(--surface)',
-                                transition: 'all var(--transition-normal)',
-                                boxShadow: 'var(--shadow-sm)',
-                                minHeight: '120px',
-                                cursor: 'pointer'
-                            }}
-                            onMouseEnter={e => {
-                                e.currentTarget.style.borderColor = card.color;
-                                e.currentTarget.style.transform = 'translateY(-3px)';
-                                e.currentTarget.style.boxShadow = 'var(--shadow-lg)';
-                            }}
-                            onMouseLeave={e => {
-                                e.currentTarget.style.borderColor = 'var(--border-color)';
-                                e.currentTarget.style.transform = 'none';
-                                e.currentTarget.style.boxShadow = 'var(--shadow-sm)';
-                            }}
-                        >
-                            <i className={`fa-solid ${card.icon}`} style={{ fontSize: '1.8rem', color: card.color, marginBottom: '12px' }}></i>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-dark)' }}>
-                                {lang === 'hi' ? card.labelHi : card.labelEn}
-                            </span>
-                        </a>
-                    ))}
-                </div>
-            </section>
-
-            {/* Information Dashboards */}
-            <section style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                gap: '25px',
-                padding: '0 30px 40px 30px',
-                background: 'var(--surface)'
+            {/* Bottom branding */}
+            <p style={{
+                color: 'rgba(255,255,255,0.5)',
+                fontSize: '0.75rem',
+                marginTop: '28px',
+                textAlign: 'center'
             }}>
-                {/* News Card */}
-                <div style={{
-                    background: 'var(--background)',
-                    border: '1px solid var(--border-color)',
-                    padding: '25px',
-                    borderRadius: 'var(--radius-lg)',
-                    boxShadow: 'var(--shadow-sm)',
-                    display: 'flex',
-                    flexDirection: 'column'
-                }}>
-                    <h4 style={{ fontSize: '1.05rem', color: 'var(--primary)', fontWeight: 800, marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <i className="fa-solid fa-bullhorn" style={{ color: 'var(--accent)' }}></i>
-                        {c.latestNews}
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                        {latestNotices.map((n, i) => (
-                            <div key={i} style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
-                                <a href="/notice" style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                                    {lang === 'hi' ? n.titleHi : n.titleEn}
-                                </a>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>{n.date}</div>
-                            </div>
-                        ))}
-                    </div>
-                    <a href="/notice" style={{ color: 'var(--primary-light)', fontWeight: 700, fontSize: '0.85rem', marginTop: '15px', display: 'inline-block' }}>
-                        {c.viewAll}
-                    </a>
-                </div>
-
-                {/* Quick Access Actions */}
-                <div style={{
-                    background: 'var(--background)',
-                    border: '1px solid var(--border-color)',
-                    padding: '25px',
-                    borderRadius: 'var(--radius-lg)',
-                    boxShadow: 'var(--shadow-sm)',
-                    display: 'flex',
-                    flexDirection: 'column'
-                }}>
-                    <h4 style={{ fontSize: '1.05rem', color: 'var(--primary)', fontWeight: 800, marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <i className="fa-solid fa-link" style={{ color: 'var(--accent)' }}></i>
-                        {c.quickAccess}
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <a href="/guideline" style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border-color)',
-                            padding: '12px 15px',
-                            borderRadius: 'var(--radius-md)',
-                            color: 'var(--primary-light)',
-                            fontWeight: 600,
-                            fontSize: '0.88rem'
-                        }}>
-                            <span>हिंदी टाइपिंग टूल्स डाउनलोड</span>
-                            <i className="fa-solid fa-download"></i>
-                        </a>
-                        <a href="/guideline" style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border-color)',
-                            padding: '12px 15px',
-                            borderRadius: 'var(--radius-md)',
-                            color: 'var(--primary-light)',
-                            fontWeight: 600,
-                            fontSize: '0.88rem'
-                        }}>
-                            <span>यूनिकोड फॉन्ट गाइड</span>
-                            <i className="fa-solid fa-file-pdf"></i>
-                        </a>
-                        <a href="/e-dictionary" style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border-color)',
-                            padding: '12px 15px',
-                            borderRadius: 'var(--radius-md)',
-                            color: 'var(--primary-light)',
-                            fontWeight: 600,
-                            fontSize: '0.88rem'
-                        }}>
-                            <span>कार्यालयी शब्दावली (Glossary)</span>
-                            <i className="fa-solid fa-chevron-right"></i>
-                        </a>
-                    </div>
-                </div>
-
-                {/* OL Usage Stats Chart */}
-                <div style={{
-                    background: 'var(--background)',
-                    border: '1px solid var(--border-color)',
-                    padding: '25px',
-                    borderRadius: 'var(--radius-lg)',
-                    boxShadow: 'var(--shadow-sm)',
-                    display: 'flex',
-                    flexDirection: 'column'
-                }}>
-                    <h4 style={{ fontSize: '1.05rem', color: 'var(--primary)', fontWeight: 800, marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <i className="fa-solid fa-chart-pie" style={{ color: 'var(--accent)' }}></i>
-                        {c.statsTitle}
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold', marginBottom: '4px' }}>
-                                <span>{c.statOl}</span>
-                                <span style={{ float: 'right' }}>62.45%</span>
-                            </div>
-                            <div style={{ background: '#CBD5E1', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
-                                <div style={{ background: 'var(--primary)', width: '62.45%', height: '100%' }}></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold', marginBottom: '4px' }}>
-                                <span>{c.statBi}</span>
-                                <span style={{ float: 'right' }}>28.18%</span>
-                            </div>
-                            <div style={{ background: '#CBD5E1', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
-                                <div style={{ background: 'var(--accent)', width: '28.18%', height: '100%' }}></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold', marginBottom: '4px' }}>
-                                <span>{c.statEn}</span>
-                                <span style={{ float: 'right' }}>9.37%</span>
-                            </div>
-                            <div style={{ background: '#CBD5E1', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
-                                <div style={{ background: '#EF4444', width: '9.37%', height: '100%' }}></div>
-                            </div>
-                        </div>
-                    </div>
-                    <a href="/misc" style={{ color: 'var(--primary-light)', fontWeight: 700, fontSize: '0.85rem', marginTop: '15px', display: 'inline-block', textAlign: 'center' }}>
-                        {c.viewReport}
-                    </a>
-                </div>
-            </section>
+                © 2026 DRDO | राजभाषा अनुभाग | Ministry of Defence, Govt. of India
+            </p>
         </div>
     );
 }

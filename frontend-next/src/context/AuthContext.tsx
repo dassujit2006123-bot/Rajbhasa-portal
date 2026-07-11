@@ -6,6 +6,7 @@ interface AuthContextType {
     isAuthenticated: boolean;
     userRole: string | null;
     username: string | null;
+    loading: boolean;
     login: (role: string, user: string, token?: string) => void;
     logout: () => void;
 }
@@ -16,18 +17,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
     const [userRole, setUserRole] = useState<string | null>(null);
     const [username, setUsername] = useState<string | null>(null);
+    const [loading, setLoading] = useState<boolean>(true);
 
     useEffect(() => {
         // Load auth state from localStorage on mount
         const storedRole = localStorage.getItem('drdo-user-role');
         const storedUser = localStorage.getItem('drdo-username');
-        const token = localStorage.getItem('drdo-auth-token');
 
         if (storedRole && storedUser) {
             setIsAuthenticated(true);
             setUserRole(storedRole);
             setUsername(storedUser);
         }
+        setLoading(false);
     }, []);
 
     const login = (role: string, user: string, token?: string) => {
@@ -41,6 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthenticated(true);
         setUserRole(role);
         setUsername(user);
+        setLoading(false);
     };
 
     const logout = () => {
@@ -50,10 +53,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthenticated(false);
         setUserRole(null);
         setUsername(null);
+        setLoading(false);
     };
 
     return (
-        <AuthContext.Provider value={{ isAuthenticated, userRole, username, login, logout }}>
+        <AuthContext.Provider value={{ isAuthenticated, userRole, username, loading, login, logout }}>
             {children}
         </AuthContext.Provider>
     );

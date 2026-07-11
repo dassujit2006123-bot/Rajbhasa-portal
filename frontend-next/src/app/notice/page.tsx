@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { apiUrl, JSON_HEADERS } from '@/lib/api';
 
 interface NoticeItem {
     id: number;
@@ -22,7 +23,8 @@ interface FeedbackItem {
 }
 
 export default function NoticeBoardPage() {
-    const { isAuthenticated, username } = useAuth();
+    const { isAuthenticated, username, userRole } = useAuth();
+    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
     const [activeTab, setActiveTab] = useState<string>('notices');
 
@@ -128,7 +130,7 @@ export default function NoticeBoardPage() {
 
     const loadNoticesData = async () => {
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/notices/');
+            const res = await fetch(apiUrl('/api/notices/'));
             if (!res.ok) throw new Error('API server returned error');
             const data = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -186,9 +188,9 @@ export default function NoticeBoardPage() {
         };
 
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/notices/', {
+            const res = await fetch(apiUrl('/api/notices/'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: JSON_HEADERS,
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -262,9 +264,9 @@ export default function NoticeBoardPage() {
         };
 
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/notices/', {
+            const res = await fetch(apiUrl('/api/notices/'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: JSON_HEADERS,
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -314,7 +316,7 @@ export default function NoticeBoardPage() {
         if (!window.confirm(confirmMsg)) return;
 
         try {
-            const res = await fetch(`http://127.0.0.1:8000/api/notices/${id}/`, {
+            const res = await fetch(apiUrl(`/api/notices/${id}/`), {
                 method: 'DELETE',
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -504,7 +506,7 @@ export default function NoticeBoardPage() {
                 </div>
                 
                 {/* Admin-only features */}
-                {isAuthenticated && (
+                {isAdmin && (
                     <>
                         <div onClick={() => setActiveTab('create')} className={`sidebar-link ${activeTab === 'create' ? 'active' : ''}`}>
                             <i className="fa-solid fa-circle-plus"></i>
@@ -520,7 +522,7 @@ export default function NoticeBoardPage() {
                 <div onClick={() => setActiveTab('feedback')} className={`sidebar-link ${activeTab === 'feedback' ? 'active' : ''}`}>
                     <i className="fa-regular fa-comment-dots"></i>
                     <span>
-                        {isAuthenticated 
+                        {isAdmin 
                             ? (lang === 'hi' ? 'प्राप्त प्रतिक्रियाएं' : 'Feedbacks Received') 
                             : (lang === 'hi' ? 'कर्मचारी प्रतिक्रिया' : 'Submit Feedback')}
                     </span>
@@ -552,7 +554,7 @@ export default function NoticeBoardPage() {
                                             textTransform: 'uppercase'
                                         }}>{lang === 'hi' ? 'प्रकाशित' : 'Published'}</span>
 
-                                        {isAuthenticated && selectedNotice.created_by === username && (
+                                        {isAdmin && selectedNotice.created_by === username && (
                                             <button 
                                                 onClick={() => handleDeleteNotice(selectedNotice.id)} 
                                                 style={{
@@ -686,7 +688,7 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 2: Create Notice Form (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'create' && isAuthenticated && (
+                {activeTab === 'create' && isAdmin && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-solid fa-circle-plus" style={{ color: 'var(--primary-light)' }}></i>
@@ -757,7 +759,7 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 3: Drafts list (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'drafts' && isAuthenticated && (
+                {activeTab === 'drafts' && isAdmin && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-regular fa-bookmark" style={{ color: 'var(--primary-light)' }}></i>
@@ -804,7 +806,7 @@ export default function NoticeBoardPage() {
                 {/* PANEL 4: Feedbacks Form (EMPLOYEE) or Feedbacks received list (ADMIN) */}
                 {activeTab === 'feedback' && (
                     <div className="dashboard-card">
-                        {!isAuthenticated ? (
+                        {!isAdmin ? (
                             /* User submit suggestion form */
                             <div>
                                 <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>

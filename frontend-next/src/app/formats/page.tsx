@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { apiUrl, JSON_HEADERS } from '@/lib/api';
 
 interface FormatItem {
     id: number;
@@ -13,7 +14,8 @@ interface FormatItem {
 }
 
 export default function FormatsPage() {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, userRole } = useAuth();
+    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('All');
@@ -73,7 +75,7 @@ export default function FormatsPage() {
 
     const loadFormats = async () => {
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/formats/');
+            const res = await fetch(apiUrl('/api/formats/'));
             if (!res.ok) throw new Error('API server returned error');
             const data = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -109,9 +111,9 @@ export default function FormatsPage() {
         };
 
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/formats/', {
+            const res = await fetch(apiUrl('/api/formats/'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: JSON_HEADERS,
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -166,7 +168,7 @@ export default function FormatsPage() {
                         {lang === 'hi' ? 'राजभाषा सरकारी पत्राचार, कार्यालय ज्ञापनों एवं रिपोर्ट के मानक प्रारूप' : 'Standard templates for correspondence, notes, and report structures'}
                     </p>
                 </div>
-                {isAuthenticated && (
+                {isAdmin && (
                     <button onClick={() => setShowAdminForm(!showAdminForm)} className="btn-primary">
                         <i className={`fa-solid ${showAdminForm ? 'fa-circle-xmark' : 'fa-circle-plus'}`}></i>
                         <span>{showAdminForm ? (lang === 'hi' ? 'पैनल बंद करें' : 'Close Panel') : (lang === 'hi' ? 'नया प्रपत्र जोड़ें' : 'Add New Format')}</span>
@@ -175,7 +177,7 @@ export default function FormatsPage() {
             </div>
 
             {/* Admin Form */}
-            {isAuthenticated && showAdminForm && (
+            {isAdmin && showAdminForm && (
                 <div className="dashboard-card" style={{ marginBottom: '25px' }}>
                     <h4 style={{ fontSize: '1rem', fontWeight: 'bold', color: 'var(--primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '15px' }}>
                         {lang === 'hi' ? 'एडमिन: नया राजभाषा प्रपत्र प्रारूप जोड़ें' : 'Admin: Upload New Format Template'}

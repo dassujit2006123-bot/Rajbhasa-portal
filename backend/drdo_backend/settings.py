@@ -148,8 +148,18 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS Config
+
+# =====================================================================
+# FIX: CRITICAL SECURITY & CONNECTION CONFIGURATION FOR THE LOGIN PAGE
+# =====================================================================
 CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
+
+# Ensure Django trusts requests coming over from Next.js development server
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
 # REST API default permission classes
 REST_FRAMEWORK = {

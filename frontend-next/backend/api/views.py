@@ -18,21 +18,36 @@ class AdminLoginView(APIView):
     def post(self, request):
         username = request.data.get('username')
         password = request.data.get('password')
-        
-        # Verify credentials against Django user database (PostgreSQL/SQLite)
-        user = authenticate(username=username, password=password)
-        
-        if user is not None and (user.is_superuser or user.is_staff):
+
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+
+        if not username or not password:
             return Response({
-                'status': 'success',
-                'role': 'admin',
-                'username': user.username
-            })
-        else:
+                'status': 'error',
+                'message': 'कृपया यूज़रनेम और पासवर्ड दर्ज करें। (Please enter username and password.)'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user = authenticate(username=username, password=password)
+
+        if user is None:
             return Response({
                 'status': 'error',
                 'message': 'अमान्य यूज़रनेम या पासवर्ड! (Invalid username or password)'
             }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not user.is_active:
+            return Response({
+                'status': 'error',
+                'message': 'यह खाता निष्क्रिय है! कृपया प्रशासक से संपर्क करें। (This account is inactive. Please contact admin.)'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        role = 'admin' if (user.is_superuser or user.is_staff) else 'user'
+        return Response({
+            'status': 'success',
+            'role': role,
+            'username': user.username
+        })
 
 # 2. Signup Registration Endpoint
 class AdminSignupView(APIView):
@@ -41,7 +56,8 @@ class AdminSignupView(APIView):
         password = request.data.get('password')
         email = request.data.get('email')
         reg_key = request.data.get('registration_key')
-        
+        role = request.data.get('role', 'user')
+
         # Verify the security registration code (customizable in .env)
         expected_key = os.getenv('SIGNUP_SECRET_KEY', 'DRDO-PXE-2026')
         if reg_key != expected_key:
@@ -49,25 +65,30 @@ class AdminSignupView(APIView):
                 'status': 'error',
                 'message': 'अमान्य पंजीकरण सुरक्षा कोड! (Invalid security registration code)'
             }, status=status.HTTP_400_BAD_REQUEST)
-            
+
         if not username or not password or not email:
             return Response({
                 'status': 'error',
                 'message': 'कृपया सभी आवश्यक फ़ील्ड भरें।'
             }, status=status.HTTP_400_BAD_REQUEST)
-            
+
         from django.contrib.auth import get_user_model
         User = get_user_model()
-        
+
         if User.objects.filter(username=username).exists():
             return Response({
                 'status': 'error',
                 'message': 'यह यूज़रनेम पहले से मौजूद है! (Username already exists)'
             }, status=status.HTTP_400_BAD_REQUEST)
-            
+
         try:
-            # Create as Django superuser
-            User.objects.create_superuser(username=username, email=email, password=password)
+            if role == 'admin':
+                User.objects.create_superuser(username=username, email=email, password=password)
+            else:
+                user = User.objects.create_user(username=username, email=email, password=password)
+                user.is_active = True
+                user.save()
+
             return Response({
                 'status': 'success',
                 'message': 'पंजीकरण सफल! अब आप लॉगिन कर सकते हैं। (Registration successful!)'

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { apiUrl, JSON_HEADERS } from '@/lib/api';
 
 interface TolicCardItem {
     id: number;
@@ -13,7 +14,8 @@ interface TolicCardItem {
 }
 
 export default function TolicPage() {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, userRole } = useAuth();
+    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
 
     const [activeCards, setActiveCards] = useState<TolicCardItem[]>([]);
@@ -78,7 +80,7 @@ export default function TolicPage() {
 
     const loadTolicCards = async () => {
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/tolic/');
+            const res = await fetch(apiUrl('/api/tolic/'));
             if (!res.ok) throw new Error('API server returned error');
             const data = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -123,9 +125,9 @@ export default function TolicPage() {
         };
 
         try {
-            const res = await fetch('http://127.0.0.1:8000/api/tolic/', {
+            const res = await fetch(apiUrl('/api/tolic/'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: JSON_HEADERS,
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -282,7 +284,7 @@ export default function TolicPage() {
                 </div>
 
                 {/* Admin controls toggle */}
-                {isAuthenticated && (
+                {isAdmin && (
                     <button 
                         onClick={() => setShowAdminForm(!showAdminForm)} 
                         className="btn-primary" 
@@ -295,7 +297,7 @@ export default function TolicPage() {
             </div>
 
             {/* Admin Add Meeting Card Form */}
-            {isAuthenticated && showAdminForm && (
+            {isAdmin && showAdminForm && (
                 <div className="dashboard-card" style={{ marginBottom: '25px' }}>
                     <h4 style={{ fontSize: '1rem', fontWeight: 'bold', color: 'var(--primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '15px' }}>
                         {lang === 'hi' ? 'नई नराकास बैठक / एजेंडा की प्रविष्टि' : 'Add New TOLIC Meeting Card'}

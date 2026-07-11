@@ -1,18 +1,30 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
 export default function NavigationShell({ children }: { children: React.ReactNode }) {
     const pathname  = usePathname();
     const router    = useRouter();
-    const { isAuthenticated, username, logout } = useAuth();
+    const { isAuthenticated, username, userRole, loading, logout } = useAuth();
 
     const [lang, setLang]             = useState<'hi' | 'en'>('hi');
     const [dateTimeStr, setDateTimeStr] = useState('');
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [scrolled, setScrolled]       = useState(false);
+
+    // Routing and Redirect Guard
+    useEffect(() => {
+        if (!loading) {
+            if (!isAuthenticated && pathname !== '/') {
+                router.push('/');
+            } else if (isAuthenticated && pathname === '/') {
+                router.push('/dashboard');
+            }
+        }
+    }, [isAuthenticated, loading, pathname, router]);
 
     useEffect(() => {
         const stored = localStorage.getItem('drdo-lang') as 'hi' | 'en';
@@ -50,7 +62,7 @@ export default function NavigationShell({ children }: { children: React.ReactNod
     };
 
     const menuItems = [
-        { path: '/',            labelHi: 'मुख्य पृष्ठ',        labelEn: 'Home',             icon: 'fa-house' },
+        { path: '/dashboard',   labelHi: 'मुख्य पृष्ठ',        labelEn: 'Home',             icon: 'fa-house' },
         { path: '/rajbhasa',    labelHi: 'राजभाषा नीति',        labelEn: 'Policy',           icon: 'fa-building-columns' },
         { path: '/notice',      labelHi: 'सूचना पटल',           labelEn: 'Notice Board',     icon: 'fa-bullhorn' },
         { path: '/anubad',      labelHi: 'अनुवाद',               labelEn: 'Translation',      icon: 'fa-language' },
@@ -63,7 +75,43 @@ export default function NavigationShell({ children }: { children: React.ReactNod
         { path: '/award',       labelHi: 'पुरस्कार',             labelEn: 'Awards',           icon: 'fa-award' },
         { path: '/winners',     labelHi: 'विजेता',               labelEn: 'Winners',          icon: 'fa-trophy' },
         { path: '/misc',        labelHi: 'विविध',                labelEn: 'Activities',       icon: 'fa-shapes' },
+        { path: '/register-user', labelHi: 'यूज़र पंजीकरण',    labelEn: 'Register User',    icon: 'fa-user-plus', adminOnly: true }
     ];
+
+    const visibleMenuItems = menuItems.filter(item => {
+        if (item.adminOnly) {
+            return isAuthenticated && userRole === 'admin';
+        }
+        return true;
+    });
+
+    if (loading) {
+        return (
+            <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                height: '100vh',
+                background: 'linear-gradient(135deg, #0A255C 0%, #1A3E85 100%)',
+                color: 'white',
+                fontFamily: 'Inter, sans-serif'
+            }}>
+                <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '3rem', color: 'var(--accent)', marginBottom: '15px' }}></i>
+                <h3>लोड हो रहा है... (Loading...)</h3>
+            </div>
+        );
+    }
+
+    const isLoginPage = pathname === '/';
+
+    if (!isAuthenticated || isLoginPage) {
+        return (
+            <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                {children}
+            </main>
+        );
+    }
 
     return (
         <>
@@ -258,10 +306,10 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                                 </button>
                             </>
                         ) : (
-                            <a href="/login" className="login-link">
+                            <Link href="/" className="login-link">
                                 <i className="fa-solid fa-right-to-bracket"></i>
                                 {lang === 'hi' ? 'एडमिन लॉगिन' : 'Admin Login'}
-                            </a>
+                            </Link>
                         )}
                         <button className="hamburger" onClick={() => setMobileNavOpen(v => !v)}>
                             <i className={`fa-solid ${mobileNavOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
@@ -271,7 +319,7 @@ export default function NavigationShell({ children }: { children: React.ReactNod
 
                 {/* ── Desktop Navigation Bar ── */}
                 <nav className="nav-menu">
-                    {menuItems.map(item => (
+                    {visibleMenuItems.map(item => (
                         <a
                             key={item.path}
                             href={item.path}
@@ -286,7 +334,7 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                 {/* ── Mobile Navigation Drawer ── */}
                 {mobileNavOpen && (
                     <nav className="mobile-nav">
-                        {menuItems.map(item => (
+                        {visibleMenuItems.map(item => (
                             <a
                                 key={item.path}
                                 href={item.path}
@@ -318,8 +366,6 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                         <a href="/rajbhasa">{lang === 'hi' ? 'राजभाषा नीति' : 'Language Policy'}</a>
                         <span className="footer-links-sep">|</span>
                         <a href="/guideline">{lang === 'hi' ? 'मार्गदर्शन' : 'Guidelines'}</a>
-                        <span className="footer-links-sep">|</span>
-                        <a href="/login">{lang === 'hi' ? 'एडमिन लॉगिन' : 'Admin Login'}</a>
                     </div>
                 </footer>
             </div>

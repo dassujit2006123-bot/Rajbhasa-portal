@@ -48,7 +48,8 @@ function generateDoc(title: string, desc: string) {
 }
 
 export default function MiscPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, userRole } = useAuth();
+  const isAdmin = isAuthenticated && userRole === 'admin';
   const [activities, setActivities] = useState<ActivityCard[]>(defaultActivities);
   const [searchQ, setSearchQ] = useState('');
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -256,7 +257,7 @@ export default function MiscPage() {
               <h1><i className="fa-solid fa-shapes" style={{ marginRight: '10px', color: '#fbbf24' }}></i>विविध गतिविधियाँ</h1>
               <p>रक्षा अनुसंधान एवं विकास संगठन (DRDO) - राजभाषा विभाग</p>
             </div>
-            {isAuthenticated && (
+            {isAdmin && (
               <button
                 onClick={() => setShowAdminPanel(!showAdminPanel)}
                 style={{ background: '#f59e0b', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 16px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '7px', fontSize: '.85rem' }}
@@ -309,7 +310,7 @@ export default function MiscPage() {
             </aside>
 
             <main className="misc-main">
-              {isAuthenticated && showAdminPanel && (
+              {isAdmin && showAdminPanel && (
                 <div className="admin-panel-box">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fde68a', paddingBottom: '10px', marginBottom: '12px' }}>
                     <h3 style={{ fontWeight: 700, color: '#92400e', fontSize: '.88rem', display: 'flex', alignItems: 'center', gap: '7px', margin: 0 }}>
