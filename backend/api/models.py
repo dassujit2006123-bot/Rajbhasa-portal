@@ -34,6 +34,9 @@ class DocumentFormat(models.Model):
     title_hi = models.CharField(max_length=255, verbose_name="प्रारूप नाम (Hindi)")
     title_en = models.CharField(max_length=255, verbose_name="Format Name (English)")
     category = models.CharField(max_length=100, verbose_name="श्रेणी (e.g. om, correspondence, report)")
+    description_hi = models.TextField(blank=True, default='', verbose_name="विवरण (Hindi)")
+    description_en = models.TextField(blank=True, default='', verbose_name="Description (English)")
+    file_size = models.CharField(max_length=50, blank=True, default='120 KB', verbose_name="File Size")
     
     file = models.FileField(upload_to='formats/', blank=True, null=True, verbose_name="प्रारूप फाइल (Template)")
 

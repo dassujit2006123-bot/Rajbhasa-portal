@@ -72,6 +72,7 @@ export default function LoginPage() {
                 'admin':       { password: 'DRDO-PXE-2026', role: 'admin' },
                 'Chhaya':      { password: 'Chhaya@123',    role: 'admin' },
                 'Chhayakanta': { password: 'Chhaya@123',    role: 'admin' },
+                'user':        { password: 'DRDO-PXE-2026', role: 'user' },
             };
 
             const cred = fallbackCredentials[username];

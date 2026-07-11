@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { apiUrl, JSON_HEADERS } from '@/lib/api';
+import { apiFetch, JSON_HEADERS } from '@/lib/api';
 
 interface TolicCardItem {
     id: number;
@@ -11,6 +11,14 @@ interface TolicCardItem {
     date?: string;
     icon: string;
     iconClass: string;
+}
+
+interface TolicApiItem {
+    id: number;
+    title_hi: string;
+    title_en: string;
+    ref_number: string;
+    date?: string;
 }
 
 export default function TolicPage() {
@@ -24,6 +32,7 @@ export default function TolicPage() {
     const [newTitle, setNewTitle] = useState('');
     const [newDate, setNewDate] = useState('');
     const [showAdminForm, setShowAdminForm] = useState(false);
+    const [editingTolicId, setEditingTolicId] = useState<number | null>(null);
 
     const initialTolicCards: TolicCardItem[] = [
         {
@@ -49,17 +58,7 @@ export default function TolicPage() {
         }
     ];
 
-    useEffect(() => {
-        const updateLang = () => {
-            setLang((localStorage.getItem('drdo-lang') as 'hi' | 'en') || 'hi');
-        };
-        updateLang();
-        window.addEventListener('languageChange', updateLang);
-        loadTolicCards();
-        return () => window.removeEventListener('languageChange', updateLang);
-    }, []);
-
-    const formatDate = (dateStr: string) => {
+    const formatDate = useCallback((dateStr: string) => {
         if (!dateStr) return '';
         if (/[a-zA-Z]/.test(dateStr) || /[\u0900-\u097F]/.test(dateStr)) return dateStr;
         const parts = dateStr.split('-');
@@ -76,26 +75,26 @@ export default function TolicPage() {
             }
         }
         return dateStr;
-    };
+    }, []);
 
-    const loadTolicCards = async () => {
+    const loadTolicCards = useCallback(async () => {
         try {
-            const res = await fetch(apiUrl('/api/tolic/'));
+            const res = await apiFetch('/api/tolic-meetings/');
             if (!res.ok) throw new Error('API server returned error');
-            const data = await res.json();
+            const data: TolicApiItem[] = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
-            const mapped = data.map((item: any) => ({
+            const mapped = data.map((item) => ({
                 id: item.id,
                 title: currentLang === 'en' ? item.title_en : item.title_hi,
-                ref: `${currentLang === 'en' ? 'Ref' : 'संदर्भ'}: ${item.ref_number} | ${formatDate(item.date)}`,
+                ref: `${currentLang === 'en' ? 'Ref' : 'संदर्भ'}: ${item.ref_number} | ${formatDate(item.date || '')}`,
                 icon: "blue",
                 iconClass: "fa-regular fa-file-lines"
             }));
             setActiveCards(mapped);
-        } catch (err) {
+        } catch {
             console.log('Django API offline, loading TOLIC from localStorage...');
-            let local = localStorage.getItem('drdo-tolic-cards');
-            let parsed: TolicCardItem[] = local ? JSON.parse(local) : initialTolicCards;
+            const local = localStorage.getItem('drdo-tolic-cards');
+            const parsed: TolicCardItem[] = local ? JSON.parse(local) : initialTolicCards;
             if (!local) localStorage.setItem('drdo-tolic-cards', JSON.stringify(parsed));
             
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -110,7 +109,17 @@ export default function TolicPage() {
             });
             setActiveCards(formatted);
         }
-    };
+    }, [formatDate, initialTolicCards]);
+
+    useEffect(() => {
+        const updateLang = () => {
+            setLang((localStorage.getItem('drdo-lang') as 'hi' | 'en') || 'hi');
+        };
+        updateLang();
+        window.addEventListener('languageChange', updateLang);
+        loadTolicCards();
+        return () => window.removeEventListener('languageChange', updateLang);
+    }, [loadTolicCards]);
 
     // Admin Action: Create TOLIC Card
     const handleCreateTolic = async (e: React.FormEvent) => {
@@ -125,8 +134,8 @@ export default function TolicPage() {
         };
 
         try {
-            const res = await fetch(apiUrl('/api/tolic/'), {
-                method: 'POST',
+            const res = await apiFetch('/api/tolic-meetings/', {
+                method: editingTolicId ? 'PUT' : 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify(payload)
             });
@@ -135,27 +144,49 @@ export default function TolicPage() {
             setNewTitle('');
             setNewDate('');
             setShowAdminForm(false);
+            setEditingTolicId(null);
             loadTolicCards();
-        } catch (err) {
+        } catch {
             console.log('Django API offline, saving TOLIC card locally...');
-            let local = localStorage.getItem('drdo-tolic-cards');
+            const local = localStorage.getItem('drdo-tolic-cards');
             let parsed: TolicCardItem[] = local ? JSON.parse(local) : initialTolicCards;
-            const nextId = parsed.length > 0 ? Math.max(...parsed.map(c => c.id)) + 1 : 1;
-            const newCard: TolicCardItem = {
-                id: nextId,
-                title: newTitle,
-                date: newDate,
-                ref: "TOLIC-LOCAL",
-                icon: "amber",
-                iconClass: "fa-regular fa-file-lines"
-            };
-            parsed.unshift(newCard);
+            if (editingTolicId) {
+                parsed = parsed.map(item => item.id === editingTolicId ? { ...item, title: newTitle, date: newDate, ref: `TOLIC-LOCAL | ${newDate}` } : item);
+            } else {
+                const nextId = parsed.length > 0 ? Math.max(...parsed.map(c => c.id)) + 1 : 1;
+                parsed.unshift({ id: nextId, title: newTitle, date: newDate, ref: 'TOLIC-LOCAL', icon: 'amber', iconClass: 'fa-regular fa-file-lines' });
+            }
             localStorage.setItem('drdo-tolic-cards', JSON.stringify(parsed));
             alert(lang === 'hi' ? 'सफलता: बैठक सूचना को (Local Storage) में सहेज लिया गया है।' : 'Success: meeting notice saved locally.');
             setNewTitle('');
             setNewDate('');
             setShowAdminForm(false);
+            setEditingTolicId(null);
             loadTolicCards();
+        }
+    };
+
+    const handleEditTolic = (card: TolicCardItem) => {
+        setEditingTolicId(card.id);
+        setNewTitle(card.title);
+        setNewDate(card.date || '');
+        setShowAdminForm(true);
+    };
+
+    const handleDeleteTolic = async (id: number) => {
+        if (!window.confirm(lang === 'hi' ? 'क्या आप इस TOLIC प्रविष्टि को हटाना चाहते हैं?' : 'Delete this TOLIC entry?')) return;
+        try {
+            const res = await apiFetch(`/api/tolic-meetings/${id}/`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('API server returned error');
+            alert(lang === 'hi' ? 'TOLIC प्रविष्टि हटा दी गई।' : 'TOLIC entry deleted.');
+            loadTolicCards();
+        } catch {
+            const local = localStorage.getItem('drdo-tolic-cards');
+            if (local) {
+                const parsed = JSON.parse(local).filter((item: TolicCardItem) => item.id !== id);
+                localStorage.setItem('drdo-tolic-cards', JSON.stringify(parsed));
+                loadTolicCards();
+            }
         }
     };
 
@@ -398,6 +429,12 @@ export default function TolicPage() {
                             paddingTop: '15px',
                             marginTop: '15px'
                         }}>
+                            {isAdmin && (
+                                <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', gap: '8px', marginBottom: '8px' }}>
+                                    <button onClick={() => handleEditTolic(c)} style={{ padding: '5px 8px', fontSize: '0.72rem', border: '1px solid #2563EB', color: '#2563EB', borderRadius: 'var(--radius-md)', background: 'white' }}><i className="fa-solid fa-pen"></i></button>
+                                    <button onClick={() => handleDeleteTolic(c.id)} style={{ padding: '5px 8px', fontSize: '0.72rem', border: '1px solid #EF4444', color: '#EF4444', borderRadius: 'var(--radius-md)', background: 'white' }}><i className="fa-solid fa-trash"></i></button>
+                                </div>
+                            )}
                             <button 
                                 onClick={() => downloadTolicPDF(c.title, c.ref)}
                                 style={{

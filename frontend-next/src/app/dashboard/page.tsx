@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
 
 export default function DashboardPage() {
+    const { isAuthenticated, userRole } = useAuth();
+    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
 
     useEffect(() => {
@@ -46,6 +49,31 @@ export default function DashboardPage() {
     };
 
     const c = content[lang];
+    const roleSummary = isAdmin
+        ? {
+            titleHi: 'आप प्रशासक मोड में हैं',
+            titleEn: 'You are in administrator mode',
+            bodyHi: 'आप परिपत्र/नोटिस प्रकाशित, ड्राफ्ट प्रबंधित, उपयोगकर्ता अनुमोदन और सामग्री संपादन कर सकते हैं।',
+            bodyEn: 'You can publish circulars, manage drafts, approve users, and edit content.'
+        }
+        : {
+            titleHi: 'आप उपयोगकर्ता मोड में हैं',
+            titleEn: 'You are in user mode',
+            bodyHi: 'आप केवल सूचनाएं, परिपत्र और डाउनलोड किए जाने वाले दस्तावेज़ देख सकते हैं।',
+            bodyEn: 'You can only view notices, circulars, and downloadable documents.'
+        };
+
+    const roleActions = isAdmin
+        ? [
+            { labelHi: 'नया नोटिस/परिपत्र बनाएं', labelEn: 'Create new notice', icon: 'fa-circle-plus', href: '/notice' },
+            { labelHi: 'ड्राफ्ट प्रबंधित करें', labelEn: 'Manage drafts', icon: 'fa-bookmark', href: '/notice' },
+            { labelHi: 'उपयोगकर्ता पंजीकरण', labelEn: 'Register users', icon: 'fa-user-plus', href: '/register-user' }
+        ]
+        : [
+            { labelHi: 'सूचनाएं देखें', labelEn: 'View notices', icon: 'fa-bullhorn', href: '/notice' },
+            { labelHi: 'दस्तावेज़ डाउनलोड करें', labelEn: 'Download documents', icon: 'fa-download', href: '/notice' },
+            { labelHi: 'प्रतिक्रिया भेजें', labelEn: 'Submit feedback', icon: 'fa-comment-dots', href: '/notice' }
+        ];
 
     const linkCards = [
         { href: '/rajbhasa', labelHi: 'राजभाषा नीति', labelEn: 'Language Policy', icon: 'fa-file-invoice', color: '#1E3A8A' },
@@ -124,8 +152,51 @@ export default function DashboardPage() {
                 </div>
             </section>
 
+            <section style={{ padding: '0 30px 20px', background: 'var(--surface)' }}>
+                <div style={{
+                    background: 'linear-gradient(135deg, rgba(10,37,92,0.06), rgba(229,169,60,0.14))',
+                    border: '1px solid rgba(10,37,92,0.12)',
+                    borderRadius: 'var(--radius-lg)',
+                    padding: '20px 24px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    boxShadow: 'var(--shadow-sm)'
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <i className={`fa-solid ${isAdmin ? 'fa-user-shield' : 'fa-user'}`} style={{ color: isAdmin ? '#0A255C' : '#3B82F6', fontSize: '1.1rem' }}></i>
+                        <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--primary)', margin: 0 }}>
+                            {lang === 'hi' ? roleSummary.titleHi : roleSummary.titleEn}
+                        </h3>
+                    </div>
+                    <p style={{ margin: 0, color: 'var(--text-dark)', lineHeight: 1.6, fontSize: '0.95rem' }}>
+                        {lang === 'hi' ? roleSummary.bodyHi : roleSummary.bodyEn}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                        {roleActions.map((action, idx) => (
+                            <a key={idx} href={action.href} style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 12px',
+                                borderRadius: '999px',
+                                background: 'white',
+                                border: '1px solid var(--border-color)',
+                                color: 'var(--primary)',
+                                fontSize: '0.82rem',
+                                fontWeight: 700,
+                                textDecoration: 'none'
+                            }}>
+                                <i className={`fa-solid ${action.icon}`}></i>
+                                {lang === 'hi' ? action.labelHi : action.labelEn}
+                            </a>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             {/* Quick Links Portal Grid */}
-            <section style={{ padding: '40px 30px', background: 'var(--surface)' }}>
+            <section style={{ padding: '30px 30px 40px', background: 'var(--surface)' }}>
                 <h3 style={{
                     fontSize: '1.25rem',
                     color: 'var(--primary)',

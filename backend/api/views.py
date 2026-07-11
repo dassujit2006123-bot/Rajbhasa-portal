@@ -1,11 +1,21 @@
 # Location: your_app_directory/views.py
 import os
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login
 from rest_framework import viewsets, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAuthenticated, IsAdminUser 
+from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAdminUser
+
+
+class IsAdminOrReadOnly(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(
+            request.user and request.user.is_authenticated and
+            (request.user.is_staff or request.user.is_superuser)
+        )
 
 from .models import Notice, TolicMeeting, DocumentFormat, MiscActivity
 from .serializers import (
@@ -31,6 +41,7 @@ class AdminLoginView(APIView):
         
         if user is not None:
             if user.is_active:
+                login(request, user)
                 role = 'admin' if (user.is_superuser or user.is_staff) else 'user'
                 return Response({
                     'status': 'success',
@@ -153,22 +164,22 @@ class NoticeViewSet(viewsets.ModelViewSet):
     queryset = Notice.objects.all().order_by('-date_issued')
     serializer_class = NoticeSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
-    permission_classes = [IsAuthenticated]  
+    permission_classes = [IsAdminOrReadOnly]
 
 class TolicMeetingViewSet(viewsets.ModelViewSet):
     queryset = TolicMeeting.objects.all().order_by('-id')
     serializer_class = TolicMeetingSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
 class DocumentFormatViewSet(viewsets.ModelViewSet):
     queryset = DocumentFormat.objects.all().order_by('-id')
     serializer_class = DocumentFormatSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
 class MiscActivityViewSet(viewsets.ModelViewSet):
     queryset = MiscActivity.objects.all().order_by('-id')
     serializer_class = MiscActivitySerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]

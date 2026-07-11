@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 
 interface ActivityCard {
@@ -56,26 +56,56 @@ export default function MiscPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newDesc,  setNewDesc]  = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'new'>('all');
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const filtered = activities.filter(a =>
     (filterMode === 'all' || a.isNew) &&
     (a.title.toLowerCase().includes(searchQ.toLowerCase()) || a.desc.toLowerCase().includes(searchQ.toLowerCase()))
   );
 
+  useEffect(() => {
+    const stored = localStorage.getItem('drdo-misc-activities');
+    if (stored) {
+      setActivities(JSON.parse(stored));
+    }
+  }, []);
+
+  const persistActivities = (next: ActivityCard[]) => {
+    setActivities(next);
+    localStorage.setItem('drdo-misc-activities', JSON.stringify(next));
+  };
+
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
     const card: ActivityCard = {
-      id: Date.now(),
+      id: editingId ?? Date.now(),
       title: newTitle,
       desc: newDesc,
       icon: 'fa-regular fa-folder-open',
       isNew: true,
     };
-    setActivities(prev => [card, ...prev]);
+    if (editingId) {
+      persistActivities(activities.map(item => item.id === editingId ? { ...item, title: newTitle, desc: newDesc } : item));
+    } else {
+      persistActivities([card, ...activities]);
+    }
     setNewTitle('');
     setNewDesc('');
     setShowAdminPanel(false);
-    alert('नई गतिविधि सफलतापूर्वक लाइव शामिल कर दी गई है!');
+    setEditingId(null);
+    alert(editingId ? 'गतिविधि सफलतापूर्वक अपडेट कर दी गई है!' : 'नई गतिविधि सफलतापूर्वक लाइव शामिल कर दी गई है!');
+  };
+
+  const handleEdit = (card: ActivityCard) => {
+    setEditingId(card.id);
+    setNewTitle(card.title);
+    setNewDesc(card.desc);
+    setShowAdminPanel(true);
+  };
+
+  const handleDelete = (id: number) => {
+    if (!window.confirm('क्या आप इस गतिविधि को हटाना चाहते हैं?')) return;
+    persistActivities(activities.filter(item => item.id !== id));
   };
 
   return (
@@ -314,7 +344,7 @@ export default function MiscPage() {
                 <div className="admin-panel-box">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fde68a', paddingBottom: '10px', marginBottom: '12px' }}>
                     <h3 style={{ fontWeight: 700, color: '#92400e', fontSize: '.88rem', display: 'flex', alignItems: 'center', gap: '7px', margin: 0 }}>
-                      <i className="fa-solid fa-plus-circle"></i> एडमिन विशेष: नया गतिविधि प्रपत्र / सर्कुलर लाइव जोड़ें
+                      <i className="fa-solid fa-plus-circle"></i> {editingId ? 'एडमिन विशेष: गतिविधि अपडेट करें' : 'एडमिन विशेष: नया गतिविधि प्रपत्र / सर्कुलर लाइव जोड़ें'}
                     </h3>
                     <span style={{ fontSize: '.72rem', fontWeight: 700, background: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '4px' }}>ADMIN MODE</span>
                   </div>
@@ -340,7 +370,7 @@ export default function MiscPage() {
                       />
                     </div>
                     <button type="submit" className="submit-btn">
-                      <i className="fa-solid fa-share-from-square"></i> लाइव पब्लिश करें
+                      <i className={`fa-solid ${editingId ? 'fa-floppy-disk' : 'fa-share-from-square'}`}></i> {editingId ? 'अपडेट करें' : 'लाइव पब्लिश करें'}
                     </button>
                   </form>
                 </div>
@@ -371,6 +401,16 @@ export default function MiscPage() {
                         <p>{card.desc}</p>
                       </div>
                       <div className="card-actions">
+                        {isAdmin && (
+                          <>
+                            <button className="action-btn pdf-btn" title="संपादित करें" onClick={() => handleEdit(card)}>
+                              <i className="fa-solid fa-pen"></i>
+                            </button>
+                            <button className="action-btn doc-btn" title="हटाएं" onClick={() => handleDelete(card.id)}>
+                              <i className="fa-solid fa-trash"></i>
+                            </button>
+                          </>
+                        )}
                         <button
                           className="action-btn pdf-btn"
                           title="PDF डाउनलोड करें"

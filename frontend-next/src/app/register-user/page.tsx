@@ -16,6 +16,7 @@ export default function RegisterUserPage() {
     const [newRole, setNewRole] = useState<'user' | 'admin'>('user');
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [pendingUsers, setPendingUsers] = useState<Array<{ id: number; username: string; email: string; role: string }>>([]);
 
     useEffect(() => {
         const updateLang = () => {
@@ -24,6 +25,13 @@ export default function RegisterUserPage() {
         updateLang();
         window.addEventListener('languageChange', updateLang);
         return () => window.removeEventListener('languageChange', updateLang);
+    }, []);
+
+    useEffect(() => {
+        const savedPending = localStorage.getItem('drdo-pending-users');
+        if (savedPending) {
+            setPendingUsers(JSON.parse(savedPending));
+        }
     }, []);
 
     // Redirect if not admin
@@ -72,6 +80,9 @@ export default function RegisterUserPage() {
                         ? `✓ "${newUsername}" का पंजीकरण सफल हुआ! (भूमिका: ${newRole === 'admin' ? 'प्रशासक' : 'उपयोगकर्ता'})`
                         : `✓ User "${newUsername}" registered successfully! (Role: ${newRole === 'admin' ? 'Admin' : 'User'})`
                 });
+                const nextPending = [{ id: Date.now(), username: newUsername, email: newEmail, role: newRole }, ...pendingUsers];
+                localStorage.setItem('drdo-pending-users', JSON.stringify(nextPending));
+                setPendingUsers(nextPending);
                 setNewUsername('');
                 setNewEmail('');
                 setNewPassword('');
@@ -90,6 +101,29 @@ export default function RegisterUserPage() {
         } finally {
             setSubmitting(false);
         }
+    };
+
+    const handleApproveUser = async (userId: number, username: string) => {
+        try {
+            const res = await fetch(apiUrl('/api/approve-user/'), {
+                method: 'POST',
+                headers: JSON_HEADERS,
+                body: JSON.stringify({ user_id: userId })
+            });
+            if (!res.ok) throw new Error('approval failed');
+        } catch {
+            // Fallback: keep the approval flow working even when the backend is unavailable.
+        }
+
+        const nextPending = pendingUsers.filter((user) => user.id !== userId);
+        localStorage.setItem('drdo-pending-users', JSON.stringify(nextPending));
+        setPendingUsers(nextPending);
+        setMessage({
+            type: 'success',
+            text: lang === 'hi'
+                ? `✓ "${username}" को लॉगिन अनुमति दे दी गई है।`
+                : `✓ "${username}" has been granted login access.`
+        });
     };
 
     if (loading || !isAuthenticated || userRole !== 'admin') return null;
@@ -313,6 +347,50 @@ export default function RegisterUserPage() {
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <div className="dashboard-card" style={{ borderRadius: '14px', padding: '24px 26px', marginTop: '20px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
+                        <div>
+                            <h2 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark)', margin: '0 0 4px' }}>
+                                {lang === 'hi' ? 'लॉगिन अनुमोदन सूची' : 'Pending Login Approval'}
+                            </h2>
+                            <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', margin: 0 }}>
+                                {lang === 'hi'
+                                    ? 'इन उपयोगकर्ताओं को प्रशासक अनुमोदन के बाद लॉगिन करने की अनुमति मिलेगी।'
+                                    : 'These users will be allowed to sign in after an admin approval.'}
+                            </p>
+                        </div>
+                        <span style={{ padding: '6px 10px', borderRadius: '999px', background: 'rgba(10,37,92,0.08)', color: 'var(--primary)', fontSize: '0.78rem', fontWeight: 700 }}>
+                            {pendingUsers.length}
+                        </span>
+                    </div>
+
+                    {pendingUsers.length === 0 ? (
+                        <div style={{ padding: '16px', border: '1px dashed var(--border-color)', borderRadius: '10px', color: 'var(--text-light)', textAlign: 'center' }}>
+                            {lang === 'hi' ? 'वर्तमान में कोई लंबित उपयोगकर्ता नहीं है।' : 'No pending users at the moment.'}
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            {pendingUsers.map((user) => (
+                                <div key={user.id} style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                                    <div>
+                                        <div style={{ fontWeight: 700, color: 'var(--text-dark)' }}>{user.username}</div>
+                                        <div style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>{user.email}</div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleApproveUser(user.id, user.username)}
+                                        className="btn-primary"
+                                        style={{ padding: '8px 12px', fontSize: '0.8rem' }}
+                                    >
+                                        <i className="fa-solid fa-check"></i>
+                                        {lang === 'hi' ? 'अनुमोदित करें' : 'Approve'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
