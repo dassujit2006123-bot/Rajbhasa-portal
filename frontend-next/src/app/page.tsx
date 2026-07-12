@@ -159,7 +159,7 @@ export default function LoginPage() {
                     color: '#fff', boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
                 }}>DRDO</div>
                 <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 6px', letterSpacing: '0.3px' }}>
-                    {lang === 'hi' ? 'राजभाषा विभाग — हिंदी सेल' : 'Official Language Dept. — Hindi Cell'}
+                    {lang === 'hi' ? 'राजभाषा प्रकोष्ठ, पी.एक्स.ई. (हिंदी सेल)' : 'Official Language Cell, PXE (Hindi Cell)'}
                 </h1>
                 <p style={{ fontSize: '0.88rem', opacity: 0.75, margin: 0 }}>
                     {lang === 'hi' ? 'रक्षा अनुसंधान एवं विकास संगठन (DRDO)' : 'Defence Research & Development Organisation (DRDO)'}

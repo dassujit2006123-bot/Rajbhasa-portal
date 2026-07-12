@@ -287,7 +287,7 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <div className="drdo-logo-circle">DRDO</div>
                         <div className="header-titles">
-                            <h1>{lang === 'hi' ? 'राजभाषा विभाग — हिंदी सेल' : 'Official Language Dept. — Hindi Cell'}</h1>
+                            <h1>{lang === 'hi' ? 'राजभाषा प्रकोष्ठ, पी.एक्स.ई. (हिंदी सेल)' : 'Official Language Cell, PXE (Hindi Cell)'}</h1>
                             <h2>{lang === 'hi' ? 'रक्षा अनुसंधान एवं विकास संगठन (DRDO)' : 'Defence Research & Development Organisation'}</h2>
                             <h3>{lang === 'hi' ? 'रक्षा मंत्रालय, भारत सरकार' : 'Ministry of Defence, Govt. of India'}</h3>
                         </div>

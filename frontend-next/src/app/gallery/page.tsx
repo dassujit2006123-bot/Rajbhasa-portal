@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
 
 type MediaType = 'photo' | 'video';
 type FilterType = 'all' | MediaType;
@@ -12,7 +13,9 @@ interface GalleryItem {
   title: string;
 }
 
-const galleryItems: GalleryItem[] = [
+const storageKey = 'drdo-gallery-items';
+
+const defaultGalleryItems: GalleryItem[] = [
   {
     type: 'photo',
     src: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800',
@@ -51,11 +54,76 @@ const galleryItems: GalleryItem[] = [
   },
 ];
 
+const getStoredGalleryItems = (): GalleryItem[] => {
+  if (typeof window === 'undefined') {
+    return defaultGalleryItems;
+  }
+
+  try {
+    const saved = window.localStorage.getItem(storageKey);
+    if (!saved) {
+      return defaultGalleryItems;
+    }
+
+    const parsed = JSON.parse(saved) as GalleryItem[];
+    return Array.isArray(parsed) && parsed.length ? parsed : defaultGalleryItems;
+  } catch {
+    return defaultGalleryItems;
+  }
+};
+
 export default function GalleryPage() {
+  const { isAuthenticated, userRole, loading } = useAuth();
+  const isAdmin = !loading && isAuthenticated && userRole?.toLowerCase() === 'admin';
   const [filter, setFilter] = useState<FilterType>('all');
   const [lightbox, setLightbox] = useState<GalleryItem | null>(null);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(getStoredGalleryItems);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const filtered = filter === 'all' ? galleryItems : galleryItems.filter(i => i.type === filter);
+  useEffect(() => {
+    window.localStorage.setItem(storageKey, JSON.stringify(galleryItems));
+  }, [galleryItems]);
+
+  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+
+    if (!isImage && !isVideo) {
+      setUploadError('कृपया केवल फोटो या वीडियो फ़ाइल अपलोड करें।');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const newItem: GalleryItem = {
+        type: isVideo ? 'video' : 'photo',
+        src: dataUrl,
+        thumb: isVideo ? 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400' : dataUrl,
+        title: uploadTitle.trim() || (isVideo ? 'नया वीडियो अपलोड किया गया' : 'नया फोटो अपलोड किया गया'),
+      };
+
+      setGalleryItems(prev => [newItem, ...prev]);
+      setUploadTitle('');
+      setUploadError('');
+      event.target.value = '';
+    };
+
+    reader.onerror = () => {
+      setUploadError('फ़ाइल पढ़ने में समस्या आई। कृपया पुनः प्रयास करें।');
+    };
+
+    reader.readAsDataURL(file);
+  };
+
+  const filtered = filter === 'all' ? galleryItems : galleryItems.filter(item => item.type === filter);
 
   return (
     <>
@@ -106,6 +174,53 @@ export default function GalleryPage() {
           background: #004799;
           color: #fff;
           border-color: #004799;
+        }
+        .upload-box {
+          padding: 16px 26px 0;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          align-items: center;
+          justify-content: space-between;
+          background: #f8fafc;
+          border-bottom: 1px solid #e2e8f0;
+        }
+        .upload-box h3 {
+          margin: 0;
+          font-size: 1rem;
+          color: #0f172a;
+        }
+        .upload-box p {
+          margin: 4px 0 0;
+          font-size: .9rem;
+          color: #64748b;
+        }
+        .upload-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: center;
+        }
+        .upload-input {
+          border: 1px solid #cbd5e1;
+          border-radius: 999px;
+          padding: 9px 14px;
+          min-width: 220px;
+          font-size: .92rem;
+        }
+        .upload-btn {
+          border: none;
+          background: #ff9933;
+          color: #fff;
+          padding: 9px 16px;
+          border-radius: 999px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .upload-error {
+          color: #b91c1c;
+          padding: 0 26px 16px;
+          font-size: .9rem;
         }
         .gallery-grid {
           display: grid;
@@ -192,6 +307,37 @@ export default function GalleryPage() {
               <p>प्रमाण और प्रायोगिक स्थापना (PXE) - रक्षा अनुसंधान एवं विकास संगठन (DRDO)</p>
             </div>
           </div>
+
+          {isAdmin && (
+            <div className="upload-box">
+              <div>
+                <h3>एडमिन अपलोड</h3>
+                <p>केवल एडमिन फोटो या वीडियो अपलोड कर सकते हैं।</p>
+              </div>
+              <div className="upload-actions">
+                <input
+                  className="upload-input"
+                  type="text"
+                  placeholder="शीर्षक दर्ज करें"
+                  value={uploadTitle}
+                  onChange={event => setUploadTitle(event.target.value)}
+                />
+                <button className="upload-btn" type="button" onClick={() => fileInputRef.current?.click()}>
+                  <i className="fa-solid fa-cloud-arrow-up" style={{ marginRight: '6px' }}></i>
+                  अपलोड करें
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={handleUpload}
+                  style={{ display: 'none' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {uploadError && <div className="upload-error">{uploadError}</div>}
 
           <div className="gallery-tabs">
             {(['all', 'photo', 'video'] as FilterType[]).map(f => (
