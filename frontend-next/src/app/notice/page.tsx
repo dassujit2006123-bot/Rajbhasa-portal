@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { apiUrl, apiFetch, JSON_HEADERS } from '@/lib/api';
 
 interface NoticeItem {
     id: number;
@@ -24,7 +23,6 @@ interface FeedbackItem {
 
 export default function NoticeBoardPage() {
     const { isAuthenticated, username, userRole } = useAuth();
-    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
     const [activeTab, setActiveTab] = useState<string>('notices');
 
@@ -34,7 +32,6 @@ export default function NoticeBoardPage() {
 
     // Drafts Database
     const [drafts, setDrafts] = useState<NoticeItem[]>([]);
-    const [editingNoticeId, setEditingNoticeId] = useState<number | null>(null);
 
     // Form fields for Notice Creation
     const [noticeTitle, setNoticeTitle] = useState('');
@@ -131,7 +128,7 @@ export default function NoticeBoardPage() {
 
     const loadNoticesData = async () => {
         try {
-            const res = await apiFetch('/api/notices/');
+            const res = await fetch('http://127.0.0.1:8000/api/notices/');
             if (!res.ok) throw new Error('API server returned error');
             const data = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -189,9 +186,9 @@ export default function NoticeBoardPage() {
         };
 
         try {
-            const res = await apiFetch('/api/notices/', {
+            const res = await fetch('http://127.0.0.1:8000/api/notices/', {
                 method: 'POST',
-                headers: JSON_HEADERS,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -265,9 +262,9 @@ export default function NoticeBoardPage() {
         };
 
         try {
-            const res = await apiFetch('/api/notices/', {
+            const res = await fetch('http://127.0.0.1:8000/api/notices/', {
                 method: 'POST',
-                headers: JSON_HEADERS,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -317,7 +314,7 @@ export default function NoticeBoardPage() {
         if (!window.confirm(confirmMsg)) return;
 
         try {
-            const res = await apiFetch(`/api/notices/${id}/`, {
+            const res = await fetch(`http://127.0.0.1:8000/api/notices/${id}/`, {
                 method: 'DELETE',
             });
             if (!res.ok) throw new Error('API server returned error');
@@ -332,63 +329,6 @@ export default function NoticeBoardPage() {
                 localStorage.setItem('drdo-notices', JSON.stringify(parsed));
                 alert(lang === 'hi' ? 'सफलतापूर्वक हटा दिया गया (Local Storage)।' : 'Successfully deleted (Local Storage).');
                 loadNoticesData();
-            }
-        }
-    };
-
-    const handleEditNotice = (notice: NoticeItem) => {
-        setEditingNoticeId(notice.id);
-        setNoticeTitle(notice.title);
-        setNoticeDesc(notice.desc);
-        setNoticeCategory(notice.category);
-        setNoticeDate(notice.date);
-        setActiveTab('create');
-    };
-
-    const handleUpdateNotice = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!editingNoticeId || !noticeTitle) return;
-
-        const payload = {
-            title_hi: noticeTitle,
-            title_en: noticeTitle,
-            content_hi: noticeDesc || 'कोई विवरण उपलब्ध नहीं है।',
-            content_en: noticeDesc || 'No description available.',
-            category: noticeCategory,
-            date_issued: noticeDate,
-            created_by: username || 'admin'
-        };
-
-        try {
-            const res = await apiFetch(`/api/notices/${editingNoticeId}/`, {
-                method: 'PUT',
-                headers: JSON_HEADERS,
-                body: JSON.stringify(payload)
-            });
-            if (!res.ok) throw new Error('API server returned error');
-            alert(lang === 'hi' ? 'सूचना सफलतापूर्वक अपडेट कर दी गई है।' : 'Notice updated successfully.');
-            setEditingNoticeId(null);
-            setNoticeTitle('');
-            setNoticeDesc('');
-            setNoticeCategory('परिपत्र');
-            setNoticeDate(new Date().toISOString().split('T')[0]);
-            loadNoticesData();
-            setActiveTab('notices');
-        } catch (err) {
-            console.log('Django API offline, updating notice locally...');
-            let local = localStorage.getItem('drdo-notices');
-            if (local) {
-                const parsed: NoticeItem[] = JSON.parse(local);
-                const updated = parsed.map(item => item.id === editingNoticeId ? { ...item, title: noticeTitle, desc: noticeDesc, category: noticeCategory, date: formatDate(noticeDate), created_by: username || 'admin' } : item);
-                localStorage.setItem('drdo-notices', JSON.stringify(updated));
-                alert(lang === 'hi' ? 'सूचना स्थानीय संग्रह में अपडेट कर दी गई है।' : 'Notice updated locally.');
-                setEditingNoticeId(null);
-                setNoticeTitle('');
-                setNoticeDesc('');
-                setNoticeCategory('परिपत्र');
-                setNoticeDate(new Date().toISOString().split('T')[0]);
-                loadNoticesData();
-                setActiveTab('notices');
             }
         }
     };
@@ -564,7 +504,7 @@ export default function NoticeBoardPage() {
                 </div>
                 
                 {/* Admin-only features */}
-                {isAdmin && (
+                {isAuthenticated && userRole === 'admin' && (
                     <>
                         <div onClick={() => setActiveTab('create')} className={`sidebar-link ${activeTab === 'create' ? 'active' : ''}`}>
                             <i className="fa-solid fa-circle-plus"></i>
@@ -580,7 +520,7 @@ export default function NoticeBoardPage() {
                 <div onClick={() => setActiveTab('feedback')} className={`sidebar-link ${activeTab === 'feedback' ? 'active' : ''}`}>
                     <i className="fa-regular fa-comment-dots"></i>
                     <span>
-                        {isAdmin 
+                        {isAuthenticated && userRole === 'admin'
                             ? (lang === 'hi' ? 'प्राप्त प्रतिक्रियाएं' : 'Feedbacks Received') 
                             : (lang === 'hi' ? 'कर्मचारी प्रतिक्रिया' : 'Submit Feedback')}
                     </span>
@@ -612,31 +552,10 @@ export default function NoticeBoardPage() {
                                             textTransform: 'uppercase'
                                         }}>{lang === 'hi' ? 'प्रकाशित' : 'Published'}</span>
 
-                                        {isAdmin && (
-                                            <div style={{ display: 'flex', gap: '8px' }}>
-                                                <button 
-                                                    onClick={() => handleEditNotice(selectedNotice)} 
-                                                    style={{
-                                                        background: 'transparent',
-                                                        border: '1px solid #2563EB',
-                                                        color: '#2563EB',
-                                                        borderRadius: 'var(--radius-md)',
-                                                        padding: '3px 10px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: 'bold',
-                                                        cursor: 'pointer',
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '5px',
-                                                        transition: 'all .15s'
-                                                    }}
-                                                >
-                                                    <i className="fa-solid fa-pen"></i>
-                                                    {lang === 'hi' ? 'संपादित करें' : 'Edit'}
-                                                </button>
-                                                <button 
-                                                    onClick={() => handleDeleteNotice(selectedNotice.id)} 
-                                                    style={{
+                                        {isAuthenticated && userRole === 'admin' && selectedNotice.created_by === username && (
+                                            <button 
+                                                onClick={() => handleDeleteNotice(selectedNotice.id)} 
+                                                style={{
                                                     background: 'transparent',
                                                     border: '1px solid #EF4444',
                                                     color: '#EF4444',
@@ -656,7 +575,6 @@ export default function NoticeBoardPage() {
                                                 <i className="fa-solid fa-trash-can"></i>
                                                 {lang === 'hi' ? 'हटाएं' : 'Delete'}
                                             </button>
-                                            </div>
                                         )}
                                     </div>
                                     <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--primary)', marginTop: '12px', marginBottom: '8px' }}>
@@ -768,13 +686,13 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 2: Create Notice Form (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'create' && isAdmin && (
+                {activeTab === 'create' && isAuthenticated && userRole === 'admin' && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-solid fa-circle-plus" style={{ color: 'var(--primary-light)' }}></i>
                             <span>{lang === 'hi' ? 'राजभाषा परिपत्र / सूचना जारी करें' : 'Publish Rajbhasha Circular Notice'}</span>
                         </h3>
-                        <form onSubmit={editingNoticeId ? handleUpdateNotice : handlePublishNotice} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px' }}>
+                        <form onSubmit={handlePublishNotice} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px' }}>
                             <div style={{ gridColumn: 'span 2' }}>
                                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '6px' }}>
                                     {lang === 'hi' ? 'सर्कुलर का शीर्षक / बैठक का नाम *' : 'Circular Title / Meeting Subject *'}
@@ -839,7 +757,7 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 3: Drafts list (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'drafts' && isAdmin && (
+                {activeTab === 'drafts' && isAuthenticated && userRole === 'admin' && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-regular fa-bookmark" style={{ color: 'var(--primary-light)' }}></i>
@@ -886,7 +804,7 @@ export default function NoticeBoardPage() {
                 {/* PANEL 4: Feedbacks Form (EMPLOYEE) or Feedbacks received list (ADMIN) */}
                 {activeTab === 'feedback' && (
                     <div className="dashboard-card">
-                        {!isAdmin ? (
+                        {!isAuthenticated ? (
                             /* User submit suggestion form */
                             <div>
                                 <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>

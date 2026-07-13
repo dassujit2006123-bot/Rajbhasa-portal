@@ -1,52 +1,57 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 
 type MediaType = 'photo' | 'video';
 type FilterType = 'all' | MediaType;
 
 interface GalleryItem {
+  id: number;
   type: MediaType;
   src: string;
   thumb: string;
   title: string;
 }
 
-const storageKey = 'drdo-gallery-items';
-
 const defaultGalleryItems: GalleryItem[] = [
   {
+    id: 1,
     type: 'photo',
     src: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800',
     thumb: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=400',
     title: 'PXE राजभाषा संगोष्ठी समारोह 2025',
   },
   {
+    id: 2,
     type: 'photo',
     src: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=800',
     thumb: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=400',
     title: 'हिंदी पखवाड़ा पुरस्कार वितरण समारोह - PXE चंडीपूर',
   },
   {
+    id: 3,
     type: 'video',
     src: 'https://www.w3schools.com/html/mov_bbb.mp4',
     thumb: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400',
     title: 'PXE स्थापना दिवस पर आयोजित विशेष व्याख्यान वीडियो',
   },
   {
+    id: 4,
     type: 'photo',
     src: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=800',
     thumb: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=400',
     title: 'PXE राजभाषा कार्यान्वयन समिति की तिमाही बैठक',
   },
   {
+    id: 5,
     type: 'video',
     src: 'https://www.w3schools.com/html/movie.mp4',
     thumb: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400',
     title: 'हिंदी कार्यशाला - तकनीकी अनुवाद सत्र झलकियों का वीडियो',
   },
   {
+    id: 6,
     type: 'photo',
     src: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800',
     thumb: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=400',
@@ -54,76 +59,87 @@ const defaultGalleryItems: GalleryItem[] = [
   },
 ];
 
-const getStoredGalleryItems = (): GalleryItem[] => {
-  if (typeof window === 'undefined') {
-    return defaultGalleryItems;
-  }
-
-  try {
-    const saved = window.localStorage.getItem(storageKey);
-    if (!saved) {
-      return defaultGalleryItems;
-    }
-
-    const parsed = JSON.parse(saved) as GalleryItem[];
-    return Array.isArray(parsed) && parsed.length ? parsed : defaultGalleryItems;
-  } catch {
-    return defaultGalleryItems;
-  }
-};
-
 export default function GalleryPage() {
-  const { isAuthenticated, userRole, loading } = useAuth();
-  const isAdmin = !loading && isAuthenticated && userRole?.toLowerCase() === 'admin';
+  const { isAuthenticated, userRole } = useAuth();
+  const [lang, setLang] = useState<'hi' | 'en'>('hi');
   const [filter, setFilter] = useState<FilterType>('all');
   const [lightbox, setLightbox] = useState<GalleryItem | null>(null);
-  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(getStoredGalleryItems);
-  const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadError, setUploadError] = useState('');
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [galleryList, setGalleryList] = useState<GalleryItem[]>([]);
+  
+  // Add Media Form states
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState<MediaType>('photo');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   useEffect(() => {
-    window.localStorage.setItem(storageKey, JSON.stringify(galleryItems));
-  }, [galleryItems]);
+    const updateLang = () => {
+      setLang((localStorage.getItem('drdo-lang') as 'hi' | 'en') || 'hi');
+    };
+    updateLang();
+    window.addEventListener('languageChange', updateLang);
+    loadGallery();
+    return () => window.removeEventListener('languageChange', updateLang);
+  }, []);
 
-  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
+  const loadGallery = () => {
+    const local = localStorage.getItem('drdo-gallery');
+    const parsed = local ? JSON.parse(local) : defaultGalleryItems;
+    if (!local) localStorage.setItem('drdo-gallery', JSON.stringify(parsed));
+    setGalleryList(parsed);
+  };
 
-    const isVideo = file.type.startsWith('video/');
-    const isImage = file.type.startsWith('image/');
+  const handleAddMedia = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle || !selectedFile) return;
 
-    if (!isImage && !isVideo) {
-      setUploadError('कृपया केवल फोटो या वीडियो फ़ाइल अपलोड करें।');
+    if (selectedFile.size > 2 * 1024 * 1024) {
+      alert(lang === 'hi' 
+        ? 'फ़ाइल का आकार 2MB से कम होना चाहिए (ताकि ब्राउज़र स्टोरेज सीमित न हो)।' 
+        : 'File size must be less than 2MB (to fit in browser storage).');
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
+    reader.onloadend = () => {
+      const base64String = reader.result as string;
       const newItem: GalleryItem = {
-        type: isVideo ? 'video' : 'photo',
-        src: dataUrl,
-        thumb: isVideo ? 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400' : dataUrl,
-        title: uploadTitle.trim() || (isVideo ? 'नया वीडियो अपलोड किया गया' : 'नया फोटो अपलोड किया गया'),
+        id: Date.now(),
+        title: newTitle,
+        type: newType,
+        src: base64String,
+        thumb: newType === 'photo' ? base64String : 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400'
       };
 
-      setGalleryItems(prev => [newItem, ...prev]);
-      setUploadTitle('');
-      setUploadError('');
-      event.target.value = '';
+      const updated = [newItem, ...galleryList];
+      localStorage.setItem('drdo-gallery', JSON.stringify(updated));
+      setGalleryList(updated);
+      setNewTitle('');
+      setSelectedFile(null);
+      setShowAddForm(false);
+      // Clear file input
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+      if (fileInput) fileInput.value = '';
+      
+      alert(lang === 'hi' ? 'गैलरी मीडिया सफलतापूर्वक जोड़ दिया गया!' : 'Media item added successfully!');
     };
-
-    reader.onerror = () => {
-      setUploadError('फ़ाइल पढ़ने में समस्या आई। कृपया पुनः प्रयास करें।');
-    };
-
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(selectedFile);
   };
 
-  const filtered = filter === 'all' ? galleryItems : galleryItems.filter(item => item.type === filter);
+  const handleDeleteMedia = (id: number, title: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Avoid triggering lightbox click
+    const confirmMsg = lang === 'hi' 
+      ? `क्या आप वाकई "${title}" को गैलरी से हटाना चाहते हैं?` 
+      : `Are you sure you want to delete "${title}" from the gallery?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    const updated = galleryList.filter(item => item.id !== id);
+    localStorage.setItem('drdo-gallery', JSON.stringify(updated));
+    setGalleryList(updated);
+    alert(lang === 'hi' ? 'मीडिया हटा दिया गया!' : 'Media item deleted!');
+  };
+
+  const filtered = filter === 'all' ? galleryList : galleryList.filter(i => i.type === filter);
 
   return (
     <>
@@ -143,7 +159,7 @@ export default function GalleryPage() {
           padding: 26px 30px;
           display: flex;
           align-items: center;
-          gap: 16px;
+          justify-content: space-between;
           border-bottom: 3px solid #ff9933;
         }
         .gallery-head h1 { font-size: 1.7rem; font-weight: 700; margin: 0; }
@@ -168,99 +184,42 @@ export default function GalleryPage() {
           display: flex;
           align-items: center;
           gap: 8px;
-          transition: all .2s;
+          transition: all .25s;
         }
-        .tab-btn.active, .tab-btn:hover {
-          background: #004799;
-          color: #fff;
-          border-color: #004799;
-        }
-        .upload-box {
-          padding: 16px 26px 0;
-          display: flex;
-          flex-wrap: wrap;
-          gap: 12px;
-          align-items: center;
-          justify-content: space-between;
-          background: #f8fafc;
-          border-bottom: 1px solid #e2e8f0;
-        }
-        .upload-box h3 {
-          margin: 0;
-          font-size: 1rem;
-          color: #0f172a;
-        }
-        .upload-box p {
-          margin: 4px 0 0;
-          font-size: .9rem;
-          color: #64748b;
-        }
-        .upload-actions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          align-items: center;
-        }
-        .upload-input {
-          border: 1px solid #cbd5e1;
-          border-radius: 999px;
-          padding: 9px 14px;
-          min-width: 220px;
-          font-size: .92rem;
-        }
-        .upload-btn {
-          border: none;
-          background: #ff9933;
-          color: #fff;
-          padding: 9px 16px;
-          border-radius: 999px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .upload-error {
-          color: #b91c1c;
-          padding: 0 26px 16px;
-          font-size: .9rem;
-        }
+        .tab-btn:hover { background: #eff6ff; color: #004799; border-color: #93c5fd; }
+        .tab-btn.active { background: #004799; color: #fff; border-color: #004799; }
+        
         .gallery-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-          gap: 20px;
-          padding: 26px;
+          grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+          gap: 24px;
+          padding: 30px;
+          background: #fff;
         }
         .g-item {
-          background: #fff;
           border-radius: 8px;
           overflow: hidden;
+          background: #fff;
           border: 1px solid #e2e8f0;
           box-shadow: 0 2px 8px rgba(0,0,0,.04);
           cursor: pointer;
+          position: relative;
           transition: transform .2s, box-shadow .2s;
         }
-        .g-item:hover { transform: translateY(-4px); box-shadow: 0 8px 18px rgba(0,0,0,.1); }
-        .media-wrap {
-          position: relative;
-          height: 180px;
-          background: #e2e8f0;
-          overflow: hidden;
-        }
-        .media-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .play-overlay {
-          position: absolute;
-          inset: 0;
-          background: rgba(0,0,0,.25);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #fff;
-          font-size: 2.4rem;
-          transition: background .2s;
-        }
-        .g-item:hover .play-overlay { background: rgba(0,0,0,.45); }
-        .item-info { padding: 12px; }
-        .item-info h3 { font-size: .93rem; color: #1e293b; font-weight: 600; line-height: 1.4; margin: 0; }
+        .g-item:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+        .media-wrap { position: relative; height: 180px; background: #020617; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .media-wrap img { width: 100%; height: 100%; object-fit: cover; }
+        .play-overlay { position: absolute; font-size: 3rem; color: rgba(255,255,255,.85); }
+        .item-info { padding: 12px 15px; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+        .item-info h3 { font-size: .85rem; font-weight: 700; color: #1e293b; margin: 0; line-height: 1.4; flex: 1; }
+        .del-media-btn { background: none; border: none; color: #EF4444; cursor: pointer; padding: 5px; font-size: 1rem; transition: color .15s; }
+        .del-media-btn:hover { color: #DC2626; }
 
-        /* Lightbox */
+        .admin-form-panel { background: #fffdf5; border: 1px solid #fde68a; padding: 25px; margin: 0 30px 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(217,119,6,.06); }
+        .admin-form-panel form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; align-items: end; }
+        .admin-form-panel label { display: block; font-size: .8rem; font-weight: 700; margin-bottom: 5px; color: #78350f; }
+        .admin-form-panel input, .admin-form-panel select { width: 100%; padding: 8px 12px; border: 1px solid #d97706; borderRadius: var(--radius-md); background: #fff; font-size: 0.85rem; outline: none; }
+        
         .lb-backdrop {
           position: fixed;
           inset: 0;
@@ -301,43 +260,24 @@ export default function GalleryPage() {
       <div style={{ padding: '20px', background: '#f5f7fa', minHeight: '100vh' }}>
         <div className="gallery-wrap">
           <div className="gallery-head">
-            <i className="fa-regular fa-images" style={{ fontSize: '2.2rem' }}></i>
-            <div>
-              <h1>आधिकारिक फ़ोटो और वीडियो गैलरी</h1>
-              <p>प्रमाण और प्रायोगिक स्थापना (PXE) - रक्षा अनुसंधान एवं विकास संगठन (DRDO)</p>
-            </div>
-          </div>
-
-          {isAdmin && (
-            <div className="upload-box">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+              <i className="fa-regular fa-images" style={{ fontSize: '2.2rem', color: '#ffe066' }}></i>
               <div>
-                <h3>एडमिन अपलोड</h3>
-                <p>केवल एडमिन फोटो या वीडियो अपलोड कर सकते हैं।</p>
-              </div>
-              <div className="upload-actions">
-                <input
-                  className="upload-input"
-                  type="text"
-                  placeholder="शीर्षक दर्ज करें"
-                  value={uploadTitle}
-                  onChange={event => setUploadTitle(event.target.value)}
-                />
-                <button className="upload-btn" type="button" onClick={() => fileInputRef.current?.click()}>
-                  <i className="fa-solid fa-cloud-arrow-up" style={{ marginRight: '6px' }}></i>
-                  अपलोड करें
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleUpload}
-                  style={{ display: 'none' }}
-                />
+                <h1>{lang === 'hi' ? 'आधिकारिक फ़ोटो और वीडियो गैलरी' : 'Official Photo & Video Gallery'}</h1>
+                <p>{lang === 'hi' ? 'प्रमाण और प्रायोगिक स्थापना (PXE) - रक्षा अनुसंधान एवं विकास संगठन (DRDO)' : 'Proof & Experimental Establishment (PXE) - Defence R&D Organisation (DRDO)'}</p>
               </div>
             </div>
-          )}
-
-          {uploadError && <div className="upload-error">{uploadError}</div>}
+            {isAuthenticated && userRole === 'admin' && (
+              <button 
+                onClick={() => setShowAddForm(!showAddForm)} 
+                className="btn-primary"
+                style={{ background: showAddForm ? '#EF4444' : '#E5A93C', borderColor: showAddForm ? '#EF4444' : '#E5A93C' }}
+              >
+                <i className={`fa-solid ${showAddForm ? 'fa-circle-xmark' : 'fa-circle-plus'}`}></i>
+                <span>{showAddForm ? (lang === 'hi' ? 'पैनल बंद करें' : 'Close Panel') : (lang === 'hi' ? 'मीडिया जोड़ें' : 'Upload Media')}</span>
+              </button>
+            )}
+          </div>
 
           <div className="gallery-tabs">
             {(['all', 'photo', 'video'] as FilterType[]).map(f => (
@@ -347,14 +287,56 @@ export default function GalleryPage() {
                 onClick={() => setFilter(f)}
               >
                 <i className={`fa-solid ${f === 'all' ? 'fa-list' : f === 'photo' ? 'fa-image' : 'fa-film'}`}></i>
-                {f === 'all' ? 'सभी मीडिया' : f === 'photo' ? 'फ़ोटो' : 'वीडियो'}
+                {f === 'all' ? (lang === 'hi' ? 'सभी मीडिया' : 'All Media') : f === 'photo' ? (lang === 'hi' ? 'फ़ोटो' : 'Photos') : (lang === 'hi' ? 'वीडियो' : 'Videos')}
               </button>
             ))}
           </div>
 
+          {/* Admin Add Media Panel */}
+          {isAuthenticated && userRole === 'admin' && showAddForm && (
+            <div className="admin-form-panel">
+              <form onSubmit={handleAddMedia}>
+                <div>
+                  <label>{lang === 'hi' ? 'शीर्षक / विवरण *' : 'Title / Caption *'}</label>
+                  <input 
+                    type="text" 
+                    required 
+                    value={newTitle} 
+                    onChange={e => setNewTitle(e.target.value)}
+                    placeholder="जैसे: हिंदी पखवाड़ा पुरस्कार सत्र 2026"
+                  />
+                </div>
+                <div>
+                  <label>{lang === 'hi' ? 'मीडिया प्रकार *' : 'Media Type *'}</label>
+                  <select value={newType} onChange={e => setNewType(e.target.value as MediaType)}>
+                    <option value="photo">{lang === 'hi' ? 'फ़ोटो (Photo)' : 'Photo'}</option>
+                    <option value="video">{lang === 'hi' ? 'वीडियो (Video)' : 'Video'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label>{lang === 'hi' ? 'फ़ाइल चुनें (डेस्कटॉप से) *' : 'Select File (from Desktop) *'}</label>
+                  <input 
+                    type="file" 
+                    required 
+                    accept={newType === 'photo' ? 'image/*' : 'video/*'}
+                    onChange={e => {
+                      if (e.target.files && e.target.files[0]) {
+                        setSelectedFile(e.target.files[0]);
+                      }
+                    }}
+                  />
+                </div>
+                <button type="submit" className="btn-primary" style={{ height: '38px', padding: '0 20px', whiteSpace: 'nowrap' }}>
+                  <i className="fa-solid fa-cloud-arrow-up"></i>
+                  {lang === 'hi' ? 'लाइव अपलोड करें' : 'Publish Media'}
+                </button>
+              </form>
+            </div>
+          )}
+
           <div className="gallery-grid">
             {filtered.map((item, i) => (
-              <div key={i} className="g-item" onClick={() => setLightbox(item)}>
+              <div key={item.id} className="g-item" onClick={() => setLightbox(item)}>
                 <div className="media-wrap">
                   <img src={item.thumb} alt={item.title} />
                   {item.type === 'video' && (
@@ -365,6 +347,14 @@ export default function GalleryPage() {
                 </div>
                 <div className="item-info">
                   <h3>{item.title}</h3>
+                  {isAuthenticated && userRole === 'admin' && (
+                    <button 
+                      className="del-media-btn" 
+                      onClick={(e) => handleDeleteMedia(item.id, item.title, e)}
+                    >
+                      <i className="fa-solid fa-trash-can"></i>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

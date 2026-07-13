@@ -1,30 +1,26 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
 export default function NavigationShell({ children }: { children: React.ReactNode }) {
     const pathname  = usePathname();
     const router    = useRouter();
-    const { isAuthenticated, username, userRole, loading, logout } = useAuth();
+    const { isAuthenticated, username, logout, isLoading, userRole } = useAuth();
 
     const [lang, setLang]             = useState<'hi' | 'en'>('hi');
     const [dateTimeStr, setDateTimeStr] = useState('');
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [scrolled, setScrolled]       = useState(false);
 
-    // Routing and Redirect Guard
     useEffect(() => {
-        if (!loading) {
-            if (!isAuthenticated && pathname !== '/') {
-                router.push('/');
-            } else if (isAuthenticated && pathname === '/') {
-                router.push('/dashboard');
+        if (!isLoading) {
+            if (!isAuthenticated && pathname !== '/login') {
+                router.push('/login');
             }
         }
-    }, [isAuthenticated, loading, pathname, router]);
+    }, [isLoading, isAuthenticated, pathname, router]);
 
     useEffect(() => {
         const stored = localStorage.getItem('drdo-lang') as 'hi' | 'en';
@@ -58,11 +54,11 @@ export default function NavigationShell({ children }: { children: React.ReactNod
 
     const handleLogout = () => {
         logout();
-        router.push('/');
+        router.push('/login');
     };
 
-    const menuItems = [
-        { path: '/dashboard',   labelHi: 'मुख्य पृष्ठ',        labelEn: 'Home',             icon: 'fa-house' },
+    const baseMenuItems = [
+        { path: '/',            labelHi: 'मुख्य पृष्ठ',        labelEn: 'Home',             icon: 'fa-house' },
         { path: '/rajbhasa',    labelHi: 'राजभाषा नीति',        labelEn: 'Policy',           icon: 'fa-building-columns' },
         { path: '/notice',      labelHi: 'सूचना पटल',           labelEn: 'Notice Board',     icon: 'fa-bullhorn' },
         { path: '/anubad',      labelHi: 'अनुवाद',               labelEn: 'Translation',      icon: 'fa-language' },
@@ -75,41 +71,34 @@ export default function NavigationShell({ children }: { children: React.ReactNod
         { path: '/award',       labelHi: 'पुरस्कार',             labelEn: 'Awards',           icon: 'fa-award' },
         { path: '/winners',     labelHi: 'विजेता',               labelEn: 'Winners',          icon: 'fa-trophy' },
         { path: '/misc',        labelHi: 'विविध',                labelEn: 'Activities',       icon: 'fa-shapes' },
-        { path: '/register-user', labelHi: 'यूज़र पंजीकरण',    labelEn: 'Register User',    icon: 'fa-user-plus', adminOnly: true }
     ];
 
-    const visibleMenuItems = menuItems.filter(item => {
-        if (item.adminOnly) {
-            return isAuthenticated && userRole === 'admin';
-        }
-        return true;
-    });
+    const menuItems = [...baseMenuItems];
+    if (isAuthenticated && userRole === 'admin') {
+        menuItems.push({
+            path: '/manage-users',
+            labelHi: 'यूज़र प्रबंधन',
+            labelEn: 'User Management',
+            icon: 'fa-users-cog'
+        });
+    }
 
-    if (loading) {
+    if (isLoading) {
         return (
             <div style={{
                 display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
                 justifyContent: 'center',
+                alignItems: 'center',
                 height: '100vh',
-                background: 'linear-gradient(135deg, #0A255C 0%, #1A3E85 100%)',
+                background: 'radial-gradient(circle at center, #0F172A 0%, #020617 100%)',
                 color: 'white',
-                fontFamily: 'Inter, sans-serif'
+                flexDirection: 'column',
+                gap: '20px',
+                fontFamily: 'Inter, system-ui, sans-serif'
             }}>
-                <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '3rem', color: 'var(--accent)', marginBottom: '15px' }}></i>
-                <h3>लोड हो रहा है... (Loading...)</h3>
+                <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '3rem', color: '#E5A93C' }}></i>
+                <div style={{ fontWeight: 'bold', fontSize: '1.1rem', letterSpacing: '0.5px' }}>लोड हो रहा है... / Loading...</div>
             </div>
-        );
-    }
-
-    const isLoginPage = pathname === '/';
-
-    if (!isAuthenticated || isLoginPage) {
-        return (
-            <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                {children}
-            </main>
         );
     }
 
@@ -285,9 +274,22 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                 {/* ── Main Branding Header ── */}
                 <header className="main-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                        <div className="drdo-logo-circle">DRDO</div>
+                        <img 
+                            src="/logo.png" 
+                            alt="PXE - DRDO Logo" 
+                            style={{ 
+                                width: '58px', 
+                                height: '58px', 
+                                objectFit: 'contain', 
+                                borderRadius: '50%',
+                                border: '2px solid rgba(255,255,255,.3)',
+                                background: '#fff',
+                                flexShrink: 0,
+                                boxShadow: '0 2px 8px rgba(0,0,0,.25)'
+                            }} 
+                        />
                         <div className="header-titles">
-                            <h1>{lang === 'hi' ? 'राजभाषा प्रकोष्ठ, पी.एक्स.ई. (हिंदी सेल)' : 'Official Language Cell, PXE (Hindi Cell)'}</h1>
+                            <h1>{lang === 'hi' ? 'राजभाषा विभाग — हिंदी सेल' : 'Official Language Dept. — Hindi Cell'}</h1>
                             <h2>{lang === 'hi' ? 'रक्षा अनुसंधान एवं विकास संगठन (DRDO)' : 'Defence Research & Development Organisation'}</h2>
                             <h3>{lang === 'hi' ? 'रक्षा मंत्रालय, भारत सरकार' : 'Ministry of Defence, Govt. of India'}</h3>
                         </div>
@@ -306,35 +308,41 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                                 </button>
                             </>
                         ) : (
-                            <Link href="/" className="login-link">
-                                <i className="fa-solid fa-right-to-bracket"></i>
-                                {lang === 'hi' ? 'एडमिन लॉगिन' : 'Admin Login'}
-                            </Link>
+                            pathname !== '/login' && (
+                                <a href="/login" className="login-link">
+                                    <i className="fa-solid fa-right-to-bracket"></i>
+                                    {lang === 'hi' ? 'लॉगिन' : 'Log In'}
+                                </a>
+                            )
                         )}
-                        <button className="hamburger" onClick={() => setMobileNavOpen(v => !v)}>
-                            <i className={`fa-solid ${mobileNavOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
-                        </button>
+                        {isAuthenticated && (
+                            <button className="hamburger" onClick={() => setMobileNavOpen(v => !v)}>
+                                <i className={`fa-solid ${mobileNavOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
+                            </button>
+                        )}
                     </div>
                 </header>
 
                 {/* ── Desktop Navigation Bar ── */}
-                <nav className="nav-menu">
-                    {visibleMenuItems.map(item => (
-                        <a
-                            key={item.path}
-                            href={item.path}
-                            className={`nav-link ${pathname === item.path ? 'active' : ''}`}
-                        >
-                            <i className={`fa-solid ${item.icon}`}></i>
-                            {lang === 'hi' ? item.labelHi : item.labelEn}
-                        </a>
-                    ))}
-                </nav>
+                {isAuthenticated && (
+                    <nav className="nav-menu">
+                        {menuItems.map(item => (
+                            <a
+                                key={item.path}
+                                href={item.path}
+                                className={`nav-link ${pathname === item.path ? 'active' : ''}`}
+                            >
+                                <i className={`fa-solid ${item.icon}`}></i>
+                                {lang === 'hi' ? item.labelHi : item.labelEn}
+                            </a>
+                        ))}
+                    </nav>
+                )}
 
                 {/* ── Mobile Navigation Drawer ── */}
-                {mobileNavOpen && (
+                {isAuthenticated && mobileNavOpen && (
                     <nav className="mobile-nav">
-                        {visibleMenuItems.map(item => (
+                        {menuItems.map(item => (
                             <a
                                 key={item.path}
                                 href={item.path}
@@ -362,11 +370,13 @@ export default function NavigationShell({ children }: { children: React.ReactNod
                             ? '© 2026 रक्षा अनुसंधान एवं विकास संगठन (DRDO) | राजभाषा अनुभाग, भारत सरकार'
                             : '© 2026 Defence Research & Development Organisation (DRDO) | Official Language Section, Govt. of India'}
                     </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                        <a href="/rajbhasa">{lang === 'hi' ? 'राजभाषा नीति' : 'Language Policy'}</a>
-                        <span className="footer-links-sep">|</span>
-                        <a href="/guideline">{lang === 'hi' ? 'मार्गदर्शन' : 'Guidelines'}</a>
-                    </div>
+                    {isAuthenticated && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                            <a href="/rajbhasa">{lang === 'hi' ? 'राजभाषा नीति' : 'Language Policy'}</a>
+                            <span className="footer-links-sep">|</span>
+                            <a href="/guideline">{lang === 'hi' ? 'मार्गदर्शन' : 'Guidelines'}</a>
+                        </div>
+                    )}
                 </footer>
             </div>
         </>

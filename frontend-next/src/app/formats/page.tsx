@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { apiUrl, apiFetch, JSON_HEADERS } from '@/lib/api';
 
 interface FormatItem {
     id: number;
@@ -15,7 +14,6 @@ interface FormatItem {
 
 export default function FormatsPage() {
     const { isAuthenticated, userRole } = useAuth();
-    const isAdmin = isAuthenticated && userRole === 'admin';
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('All');
@@ -27,7 +25,6 @@ export default function FormatsPage() {
     const [newDesc, setNewDesc] = useState('');
     const [newCategory, setNewCategory] = useState('पत्राचार');
     const [showAdminForm, setShowAdminForm] = useState(false);
-    const [editingFormatId, setEditingFormatId] = useState<number | null>(null);
 
     const initialFormats: FormatItem[] = [
         {
@@ -76,7 +73,7 @@ export default function FormatsPage() {
 
     const loadFormats = async () => {
         try {
-            const res = await apiFetch('/api/document-formats/');
+            const res = await fetch('http://127.0.0.1:8000/api/formats/');
             if (!res.ok) throw new Error('API server returned error');
             const data = await res.json();
             const currentLang = localStorage.getItem('drdo-lang') || 'hi';
@@ -112,60 +109,37 @@ export default function FormatsPage() {
         };
 
         try {
-            const res = await apiFetch(editingFormatId ? `/api/document-formats/${editingFormatId}/` : '/api/document-formats/', {
-                method: editingFormatId ? 'PUT' : 'POST',
-                headers: JSON_HEADERS,
+            const res = await fetch('http://127.0.0.1:8000/api/formats/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('API server returned error');
-            alert(lang === 'hi' ? 'प्रपत्र प्रारूप सफलतापूर्वक अपडेट कर दिया गया है!' : 'Format updated successfully!');
+            alert(lang === 'hi' ? 'नया प्रपत्र प्रारूप सफलतापूर्वक लाइव जोड़ दिया गया है!' : 'New format added successfully!');
             setNewTitle('');
             setNewDesc('');
             setShowAdminForm(false);
-            setEditingFormatId(null);
             loadFormats();
         } catch (err) {
             console.log('Django API offline, saving format locally...');
             let local = localStorage.getItem('drdo-formats');
             let parsed: FormatItem[] = local ? JSON.parse(local) : initialFormats;
-            if (editingFormatId) {
-                parsed = parsed.map(item => item.id === editingFormatId ? { ...item, title: newTitle, description: newDesc, category: newCategory } : item);
-            } else {
-                const nextId = parsed.length > 0 ? Math.max(...parsed.map(f => f.id)) + 1 : 1;
-                parsed.unshift({ id: nextId, title: newTitle, description: newDesc, category: newCategory, downloadUrl: '#', fileSize: '120 KB' });
-            }
+            const nextId = parsed.length > 0 ? Math.max(...parsed.map(f => f.id)) + 1 : 1;
+            const newFormat: FormatItem = {
+                id: nextId,
+                title: newTitle,
+                description: newDesc,
+                category: newCategory,
+                downloadUrl: "#",
+                fileSize: "120 KB"
+            };
+            parsed.unshift(newFormat);
             localStorage.setItem('drdo-formats', JSON.stringify(parsed));
             alert(lang === 'hi' ? 'सफलता: प्रपत्र प्रारूप को (Local Storage) में सहेज लिया गया है।' : 'Success: Format saved locally.');
             setNewTitle('');
             setNewDesc('');
             setShowAdminForm(false);
-            setEditingFormatId(null);
             loadFormats();
-        }
-    };
-
-    const handleEditFormat = (format: FormatItem) => {
-        setEditingFormatId(format.id);
-        setNewTitle(format.title);
-        setNewDesc(format.description);
-        setNewCategory(format.category);
-        setShowAdminForm(true);
-    };
-
-    const handleDeleteFormat = async (id: number) => {
-        if (!window.confirm(lang === 'hi' ? 'क्या आप इस प्रारूप को हटाना चाहते हैं?' : 'Delete this format?')) return;
-        try {
-            const res = await apiFetch(`/api/document-formats/${id}/`, { method: 'DELETE' });
-            if (!res.ok) throw new Error('API server returned error');
-            alert(lang === 'hi' ? 'प्रारूप हटा दिया गया।' : 'Format deleted.');
-            loadFormats();
-        } catch (err) {
-            let local = localStorage.getItem('drdo-formats');
-            if (local) {
-                const parsed = JSON.parse(local).filter((item: FormatItem) => item.id !== id);
-                localStorage.setItem('drdo-formats', JSON.stringify(parsed));
-                loadFormats();
-            }
         }
     };
 
@@ -192,7 +166,7 @@ export default function FormatsPage() {
                         {lang === 'hi' ? 'राजभाषा सरकारी पत्राचार, कार्यालय ज्ञापनों एवं रिपोर्ट के मानक प्रारूप' : 'Standard templates for correspondence, notes, and report structures'}
                     </p>
                 </div>
-                {isAdmin && (
+                {isAuthenticated && userRole === 'admin' && (
                     <button onClick={() => setShowAdminForm(!showAdminForm)} className="btn-primary">
                         <i className={`fa-solid ${showAdminForm ? 'fa-circle-xmark' : 'fa-circle-plus'}`}></i>
                         <span>{showAdminForm ? (lang === 'hi' ? 'पैनल बंद करें' : 'Close Panel') : (lang === 'hi' ? 'नया प्रपत्र जोड़ें' : 'Add New Format')}</span>
@@ -201,7 +175,7 @@ export default function FormatsPage() {
             </div>
 
             {/* Admin Form */}
-            {isAdmin && showAdminForm && (
+            {isAuthenticated && userRole === 'admin' && showAdminForm && (
                 <div className="dashboard-card" style={{ marginBottom: '25px' }}>
                     <h4 style={{ fontSize: '1rem', fontWeight: 'bold', color: 'var(--primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '15px' }}>
                         {lang === 'hi' ? 'एडमिन: नया राजभाषा प्रपत्र प्रारूप जोड़ें' : 'Admin: Upload New Format Template'}
@@ -321,12 +295,6 @@ export default function FormatsPage() {
                                 <i className="fa-regular fa-file"></i> {f.fileSize}
                             </span>
                             <div style={{ display: 'flex', gap: '8px' }}>
-                                {isAdmin && (
-                                    <>
-                                        <button onClick={() => handleEditFormat(f)} style={{ padding: '5px 8px', fontSize: '0.72rem', border: '1px solid #2563EB', color: '#2563EB', borderRadius: 'var(--radius-md)', background: 'white' }}><i className="fa-solid fa-pen"></i></button>
-                                        <button onClick={() => handleDeleteFormat(f.id)} style={{ padding: '5px 8px', fontSize: '0.72rem', border: '1px solid #EF4444', color: '#EF4444', borderRadius: 'var(--radius-md)', background: 'white' }}><i className="fa-solid fa-trash"></i></button>
-                                    </>
-                                )}
                                 <button 
                                     onClick={() => downloadFormat(f, 'pdf', lang)}
                                     style={{
