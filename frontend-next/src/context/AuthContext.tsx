@@ -8,6 +8,7 @@ interface AuthContextType {
     username: string | null;
     login: (role: string, user: string, token?: string) => void;
     logout: () => void;
+    isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -16,6 +17,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
     const [userRole, setUserRole] = useState<string | null>(null);
     const [username, setUsername] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState<boolean>(true);
 
     useEffect(() => {
         // Load auth state from localStorage on mount
@@ -28,6 +30,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUserRole(storedRole);
             setUsername(storedUser);
         }
+        setIsLoading(false);
     }, []);
 
     const login = (role: string, user: string, token?: string) => {
@@ -53,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     return (
-        <AuthContext.Provider value={{ isAuthenticated, userRole, username, login, logout }}>
+        <AuthContext.Provider value={{ isAuthenticated, userRole, username, login, logout, isLoading }}>
             {children}
         </AuthContext.Provider>
     );

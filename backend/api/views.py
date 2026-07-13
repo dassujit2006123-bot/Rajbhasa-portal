@@ -22,10 +22,11 @@ class AdminLoginView(APIView):
         # Verify credentials against Django user database (PostgreSQL/SQLite)
         user = authenticate(username=username, password=password)
         
-        if user is not None and (user.is_superuser or user.is_staff):
+        if user is not None and user.is_active:
+            role = 'admin' if (user.is_superuser or user.is_staff) else 'user'
             return Response({
                 'status': 'success',
-                'role': 'admin',
+                'role': role,
                 'username': user.username
             })
         else:
@@ -98,3 +99,62 @@ class MiscActivityViewSet(viewsets.ModelViewSet):
     queryset = MiscActivity.objects.all().order_by('-id')
     serializer_class = MiscActivitySerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
+
+from django.contrib.auth import get_user_model
+from .serializers import UserSerializer
+User = get_user_model()
+
+class UserViewSet(viewsets.ModelViewSet):
+    queryset = User.objects.all().order_by('-id')
+    serializer_class = UserSerializer
+
+    def create(self, request, *args, **kwargs):
+        username = request.data.get('username')
+        email = request.data.get('email')
+        password = request.data.get('password')
+        role = request.data.get('role', 'user') # 'admin' or 'user'
+
+        if not username or not password:
+            return Response({
+                'status': 'error',
+                'message': 'यूज़रनेम और पासवर्ड आवश्यक हैं! (Username and password are required.)'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if User.objects.filter(username=username).exists():
+            return Response({
+                'status': 'error',
+                'message': 'यह यूज़रनेम पहले से मौजूद है! (Username already exists.)'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            if role == 'admin':
+                user = User.objects.create_superuser(username=username, email=email, password=password)
+            else:
+                user = User.objects.create_user(username=username, email=email, password=password)
+            
+            serializer = self.get_serializer(user)
+            return Response({
+                'status': 'success',
+                'user': serializer.data
+            }, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        requester_username = request.query_params.get('requester_username')
+        
+        if instance.username == requester_username:
+            return Response({
+                'status': 'error',
+                'message': 'आप अपना स्वयं का खाता नहीं हटा सकते! (You cannot delete your own account.)'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+        self.perform_destroy(instance)
+        return Response({
+            'status': 'success',
+            'message': 'यूज़र को सफलतापूर्वक हटा दिया गया! (User deleted successfully.)'
+        }, status=status.HTTP_200_OK)

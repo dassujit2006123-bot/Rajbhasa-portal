@@ -22,7 +22,7 @@ interface FeedbackItem {
 }
 
 export default function NoticeBoardPage() {
-    const { isAuthenticated, username } = useAuth();
+    const { isAuthenticated, username, userRole } = useAuth();
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
     const [activeTab, setActiveTab] = useState<string>('notices');
 
@@ -504,7 +504,7 @@ export default function NoticeBoardPage() {
                 </div>
                 
                 {/* Admin-only features */}
-                {isAuthenticated && (
+                {isAuthenticated && userRole === 'admin' && (
                     <>
                         <div onClick={() => setActiveTab('create')} className={`sidebar-link ${activeTab === 'create' ? 'active' : ''}`}>
                             <i className="fa-solid fa-circle-plus"></i>
@@ -520,7 +520,7 @@ export default function NoticeBoardPage() {
                 <div onClick={() => setActiveTab('feedback')} className={`sidebar-link ${activeTab === 'feedback' ? 'active' : ''}`}>
                     <i className="fa-regular fa-comment-dots"></i>
                     <span>
-                        {isAuthenticated 
+                        {isAuthenticated && userRole === 'admin'
                             ? (lang === 'hi' ? 'प्राप्त प्रतिक्रियाएं' : 'Feedbacks Received') 
                             : (lang === 'hi' ? 'कर्मचारी प्रतिक्रिया' : 'Submit Feedback')}
                     </span>
@@ -552,7 +552,7 @@ export default function NoticeBoardPage() {
                                             textTransform: 'uppercase'
                                         }}>{lang === 'hi' ? 'प्रकाशित' : 'Published'}</span>
 
-                                        {isAuthenticated && selectedNotice.created_by === username && (
+                                        {isAuthenticated && userRole === 'admin' && selectedNotice.created_by === username && (
                                             <button 
                                                 onClick={() => handleDeleteNotice(selectedNotice.id)} 
                                                 style={{
@@ -686,7 +686,7 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 2: Create Notice Form (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'create' && isAuthenticated && (
+                {activeTab === 'create' && isAuthenticated && userRole === 'admin' && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-solid fa-circle-plus" style={{ color: 'var(--primary-light)' }}></i>
@@ -757,7 +757,7 @@ export default function NoticeBoardPage() {
                 )}
 
                 {/* PANEL 3: Drafts list (ADMIN LOGGED-IN ONLY) */}
-                {activeTab === 'drafts' && isAuthenticated && (
+                {activeTab === 'drafts' && isAuthenticated && userRole === 'admin' && (
                     <div className="dashboard-card">
                         <h3 style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '1.2rem', borderBottom: '2px solid var(--accent)', paddingBottom: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fa-regular fa-bookmark" style={{ color: 'var(--primary-light)' }}></i>

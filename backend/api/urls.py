@@ -6,7 +6,8 @@ from .views import (
     DocumentFormatViewSet,
     MiscActivityViewSet,
     AdminLoginView,
-    AdminSignupView
+    AdminSignupView,
+    UserViewSet
 )
 
 # Initialize DRF DefaultRouter
@@ -15,6 +16,7 @@ router.register(r'notices', NoticeViewSet, basename='notice')
 router.register(r'tolic', TolicMeetingViewSet, basename='tolic')
 router.register(r'formats', DocumentFormatViewSet, basename='format')
 router.register(r'misc', MiscActivityViewSet, basename='misc')
+router.register(r'users', UserViewSet, basename='user')
 
 # URL Patterns
 urlpatterns = [

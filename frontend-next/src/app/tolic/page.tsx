@@ -13,7 +13,7 @@ interface TolicCardItem {
 }
 
 export default function TolicPage() {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, userRole } = useAuth();
     const [lang, setLang] = useState<'hi' | 'en'>('hi');
 
     const [activeCards, setActiveCards] = useState<TolicCardItem[]>([]);
@@ -282,7 +282,7 @@ export default function TolicPage() {
                 </div>
 
                 {/* Admin controls toggle */}
-                {isAuthenticated && (
+                {isAuthenticated && userRole === 'admin' && (
                     <button 
                         onClick={() => setShowAdminForm(!showAdminForm)} 
                         className="btn-primary" 
@@ -295,7 +295,7 @@ export default function TolicPage() {
             </div>
 
             {/* Admin Add Meeting Card Form */}
-            {isAuthenticated && showAdminForm && (
+            {isAuthenticated && userRole === 'admin' && showAdminForm && (
                 <div className="dashboard-card" style={{ marginBottom: '25px' }}>
                     <h4 style={{ fontSize: '1rem', fontWeight: 'bold', color: 'var(--primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', marginBottom: '15px' }}>
                         {lang === 'hi' ? 'नई नराकास बैठक / एजेंडा की प्रविष्टि' : 'Add New TOLIC Meeting Card'}
